@@ -306,8 +306,10 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
 
         <div className="w-full max-w-5xl flex flex-col items-center">
           <div className="w-full flex justify-center mb-4">
-            <Button size="sm" className="bg-blue-600 text-white text-xs px-3 py-1 rounded-md" onClick={() => {
-              const course = {
+            <Button size="sm" className="bg-blue-600 text-white text-xs px-3 py-1 rounded-md" onClick={async () => {
+              // Try to fetch an authoritative "Personality Test" course from the backend. If unavailable,
+              // fall back to the locally assembled course built from lessons so UI remains functional.
+              const LOCAL_FALLBACK = {
                 id: 'personality-test-course',
                 title: 'Personality Test',
                 university: 'Anansi University',
@@ -315,7 +317,61 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
                 price: 0,
                 milestones: lessons.map((l:any)=>({ id: l.id, topic: l.title, objective: l.objective, task: l.task }))
               };
-              setSelectedCourseDetails(course);
+
+              try {
+                const COURSE_ID_LOCAL = 44;
+                const tryPaths = [
+                  `api/courses/${COURSE_ID_LOCAL}`,
+                  `courses/${COURSE_ID_LOCAL}`,
+                  `api/courses`,
+                  `courses`,
+                ];
+
+                let found: any = null;
+                for (const p of tryPaths) {
+                  try {
+                    const res = await apiFetch(p);
+                    if (!res || !res.ok) continue;
+                    const data = await res.json().catch(() => null);
+                    if (!data) continue;
+
+                    if (Array.isArray(data)) {
+                      // Find by numeric id, courseId, or title match
+                      found = data.find((c: any) => Number(c.id) === COURSE_ID_LOCAL || Number(c.courseId) === COURSE_ID_LOCAL || /personality test/i.test(String(c.title || c.name || '')));
+                      if (found) break;
+                    } else if (data && (Number(data.id) === COURSE_ID_LOCAL || Number(data.courseId) === COURSE_ID_LOCAL || /personality test/i.test(String(data.title || data.name || '')))) {
+                      found = data;
+                      break;
+                    }
+                  } catch (e) {
+                    // continue to next path
+                  }
+                }
+
+                if (found) {
+                  const course = {
+                    id: String(found.id ?? found.courseId ?? 'personality-test-course'),
+                    title: found.title ?? found.name ?? 'Personality Test',
+                    university: found.university ?? found.educationProvider ?? 'Anansi University',
+                    duration: found.duration ?? 'Self-paced',
+                    price: found.price ?? found.cost ?? 0,
+                    milestones: Array.isArray(found.milestones)
+                      ? found.milestones.map((m: any, i: number) => ({ id: String(m.id ?? m.milestoneId ?? m._id ?? `m-${i}`), topic: m.title || m.topic || m.name || m.objective || m.description || String(m), ...m }))
+                      : Array.isArray(found.milestoneTitles)
+                      ? found.milestoneTitles.map((t: any, i: number) => ({ id: `title-${i}`, topic: String(t) }))
+                      : lessons.map((l:any)=>({ id: l.id, topic: l.title, objective: l.objective, task: l.task })),
+                  };
+                  setSelectedCourseDetails(course);
+                  setShowCourseDetails(true);
+                  return;
+                }
+
+              } catch (err) {
+                console.debug('Failed to fetch personality course from API', err);
+              }
+
+              // Fallback: use locally assembled course from current lessons
+              setSelectedCourseDetails(LOCAL_FALLBACK);
               setShowCourseDetails(true);
             }}>Start Course</Button>
           </div>
