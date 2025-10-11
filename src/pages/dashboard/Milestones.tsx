@@ -386,8 +386,8 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
   };
 
   return (
-    <div className="w-full mt-4">
-      <div className="flex justify-center">
+    <div className="w-full mt-1 -mt-2">
+      <div className="flex justify-center -mt-2">
 
         <div className="w-full max-w-5xl flex flex-col items-center">
           <div className="w-full flex flex-col items-center justify-center mb-4"><p className="text-xs text-gray-600 mb-2 max-w-xl text-center">Take this short assessment to teach your Twin about your personality and preferences — it helps your Twin reflect your tone, values, and work style.</p>
