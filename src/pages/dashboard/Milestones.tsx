@@ -390,7 +390,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
       <div className="flex justify-center -mt-2">
 
         <div className="w-full max-w-5xl flex flex-col items-center">
-          <div className="w-full flex flex-col items-center justify-center mb-4"><p className="text-xs text-gray-600 mb-2 max-w-xl text-center">Take this short assessment to teach your Twin about your personality and preferences — it helps your Twin reflect your tone, values, and work style.</p>
+          <div className="w-full flex flex-col items-center justify-center mb-4"><p className="text-xs text-gray-600 mb-2 max-w-xl text-center leading-6">Take this short assessment to teach your Twin about your personality and preferences — it helps your Twin reflect your tone, values, and work style.</p>
             <Button size="sm" className="bg-blue-600 text-white text-xs px-3 py-1 rounded-md" onClick={async () => {
               // Try to fetch an authoritative "Personality Test" course from the backend. If unavailable,
               // fall back to the locally assembled course built from lessons so UI remains functional.
