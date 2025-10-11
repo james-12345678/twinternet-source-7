@@ -1,0 +1,960 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useState, useEffect, useRef } from "react";
+import {
+  Trophy,
+  Users,
+  BookOpen,
+  MessageSquare,
+  Zap,
+  Sparkles,
+  Award,
+  Crown,
+  Calendar,
+  Target,
+  Clock,
+  TrendingUp,
+  CheckCircle,
+  Star,
+  Loader2,
+  AlertCircle,
+} from "lucide-react";
+import { apiFetch, apiFetchWithTimeout, apiUrl } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "@/hooks/use-toast";
+import { setLastAnsweredQuestion } from "@/lib/lastAnsweredQuestion";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import InlineToast from "@/components/ui/InlineToast";
+
+interface ApiMilestone {
+  id: string;
+  week: number;
+  topic: string; // title/topic
+  objective?: string; // previously description
+  task?: string; // new field
+  phase: "autobiography" | "biography";
+  completed: boolean;
+  completedAt?: string;
+  progress?: number;
+}
+
+const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiResponse, setLastFollowUp}: any) => {
+  const [lessons, setLessons] = useState<any[]>([]);
+  const [dialogMilestone, setDialogMilestone] = useState<any | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogResponse, setDialogResponse] = useState("");
+  const [dialogLoading, setDialogLoading] = useState(false);
+  const [inlineToastVisible, setInlineToastVisible] = useState(false);
+
+  useEffect(() => {
+    // Populate lessons from API-driven milestones. Remove any hard-coded seed data.
+    try {
+      if (Array.isArray(milestones) && milestones.length > 0) {
+        // Map API milestones to the lesson shape used by this UI. Take first 5 relevant items.
+        const mapped = milestones.slice(0, 5).map((m: any) => {
+          const rawTitle = String(m.topic || m.title || m.name || '').trim();
+          let displayTitle = rawTitle || String(m.id) || 'Untitled milestone';
+          let displayObjective = m.objective ?? '';
+          // If this milestone appears to be the 'Share with your twin' placeholder, tie it to the Personality Test
+          if (/share( with)? your( )?twin?/i.test(rawTitle)) {
+            displayTitle = 'Personality Test';
+            displayObjective = 'Take this short assessment to teach your Twin about your personality and preferences.';
+          }
+          return {
+            id: String(m.id),
+            title: displayTitle,
+            duration: m.progress ? `${m.progress} min` : undefined,
+            objective: displayObjective,
+            // Prefer AI-generated question (aiTask) for display in the Seed task area when available
+            task: m.aiTask ?? m.task ?? '',
+            completed: Boolean(m.completed),
+          };
+        });
+        if (mapped.length) setLessons(mapped);
+      }
+      // Do not clear lessons while fetching — keep previous UI to avoid blink
+    } catch (e) {
+      console.debug('populate lessons from API failed', e);
+      // keep existing lessons
+    }
+  }, [showApiMilestones, milestones]);
+
+  const [showCourseDetails, setShowCourseDetails] = useState(false);
+  const [selectedCourseDetails, setSelectedCourseDetails] = useState<any | null>(null);
+
+  const fetchLatestFollowUpForMilestone = async (milestoneId: string) => {
+    const tryPaths = [
+      'api/biography-milestones/task-answers',
+      'biography-milestones/task-answers',
+      'api/task-answers',
+      'task-answers',
+      'api/biography-milestones',
+      'biography-milestones',
+    ];
+
+    for (const p of tryPaths) {
+      try {
+        const res = await apiFetch(p);
+        if (!res || !res.ok) continue;
+        let json: any = null;
+        try { json = await res.json().catch(() => null); } catch { json = null; }
+        if (!json) continue;
+
+        let arr: any[] = [];
+        if (Array.isArray(json)) arr = json;
+        else if (Array.isArray(json?.taskAnswers)) arr = json.taskAnswers;
+        else if (Array.isArray(json?.items)) arr = json.items;
+        else if (Array.isArray(json?.data)) arr = json.data;
+
+        if (!arr.length) continue;
+
+        const filtered = arr.filter((it: any) => {
+          const ans = String(it?.answer ?? it?.Answer ?? '').trim();
+          if (ans.length > 0) return false;
+          const text = String(it?.aiTask ?? it?.task ?? it?.prompt ?? it?.question ?? '').trim();
+          if (!text) return false;
+
+          // require linked to this milestone id
+          const keys = ['biographyMilestoneId', 'milestoneId', 'id', 'taskAnswerId'];
+          let linked = false;
+          for (const k of keys) {
+            try {
+              const v = it?.[k];
+              if (v == null) continue;
+              if (String(v) === String(milestoneId)) { linked = true; break; }
+              if (typeof v === 'object' && String(v?.id) === String(milestoneId)) { linked = true; break; }
+            } catch (e) {}
+          }
+          return linked;
+        });
+
+        if (!filtered.length) continue;
+
+        filtered.sort((a: any, b: any) => {
+          const ta = new Date(a?.createdAt ?? a?.created ?? a?.timestamp ?? 0).getTime() || 0;
+          const tb = new Date(b?.createdAt ?? b?.created ?? b?.timestamp ?? 0).getTime() || 0;
+          return tb - ta;
+        });
+
+        const chosen = filtered[0] || null;
+        if (chosen) return {
+          id: chosen?.id ?? chosen?.taskAnswerId ?? null,
+          biographyMilestoneId: chosen?.biographyMilestoneId ?? null,
+          aiTask: chosen?.aiTask ?? chosen?.task ?? chosen?.prompt ?? chosen?.question ?? null,
+          raw: chosen,
+        };
+
+      } catch (err) {
+        console.debug('fetchLatestFollowUpForMilestone failed for', p, err);
+        continue;
+      }
+    }
+    return null;
+  };
+
+  const openMilestoneDialog = (milestone: any) => {
+    setDialogMilestone({ ...milestone });
+    setDialogResponse("");
+    setDialogOpen(true);
+
+    const id = String(milestone.id ?? milestone.milestoneId ?? milestone._id ?? '');
+    if (!id) return;
+    (async () => {
+      try {
+        const follow = await fetchLatestFollowUpForMilestone(id);
+        if (follow && follow.aiTask) {
+          setDialogMilestone((prev:any) => ({ ...(prev||{}), aiTask: follow.aiTask, task: follow.aiTask }));
+          // also update lessons list so UI cards reflect the new AI question
+          setLessons((prev) => prev.map((m) => (String(m.id) === String(id) ? { ...m, task: follow.aiTask } : m)));
+        }
+      } catch (e) { console.debug('openMilestoneDialog fetch follow-up failed', e); }
+    })();
+  };
+
+  const submitDialog = async () => {
+    if (!dialogMilestone) return;
+    if (!dialogResponse.trim()) return;
+
+    const biographyMilestoneId = dialogMilestone.id ?? dialogMilestone.milestoneId ?? "";
+    const payload: Record<string, any> = {
+      biographyMilestoneId,
+      conversationId: null,
+      parentTaskAnswerId: null,
+      aiTask: "",
+      answer: dialogResponse || "",
+      inference: "",
+    };
+
+    try {
+      // Optimistic UI: capture and apply user's response immediately so submit feels instant
+      const userResponseOptimistic = dialogResponse;
+      try { setDialogResponse(""); } catch (e) { console.debug('clear dialog response failed', e); }
+      // Do NOT overwrite the original seed task. Only mark milestone completed optimistically.
+      setDialogMilestone((prev) => (prev ? { ...prev, completed: true, completedAt: new Date().toISOString() } : prev));
+      setLessons((prev) => prev.map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, completed: true } : m)));
+
+      // Fire network request in background; don't block UI
+      // Fire network request in background; mirror MyTwin flow
+      (async () => {
+        setDialogLoading(true);
+        const answeredFollowUp = dialogMilestone ? { ...dialogMilestone } : null;
+        let pathUsed = 'api/biography-milestones/generate-follow-up-task';
+        try {
+          let res = await apiFetch(pathUsed, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) });
+          let text = '';
+          try { text = await res.text(); } catch (e) { text = ''; }
+          let data: any = null;
+          try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+
+          // If 400 mentioning createTaskAnswerDto, retry wrapped
+          const needWrapper = (!res.ok && res.status === 400 && text && String(text).toLowerCase().includes('createtaskanswerdto'));
+          if (needWrapper) {
+            pathUsed = 'api/biography-milestones/generate-follow-up-task (wrapped)';
+            try {
+              res = await apiFetch('api/biography-milestones/generate-follow-up-task', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ createTaskAnswerDto: payload }) });
+              text = '';
+              try { text = await res.text(); } catch (e) { text = ''; }
+              try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+            } catch (e) { console.debug('wrapped retry failed', e); }
+          }
+
+          // capture raw response
+          try { setLastApiResponse(data ?? text ?? { status: res?.status }); } catch (e) {}
+
+          if (!res.ok) {
+            const msg = (data && (data.message || data.error)) || text || `HTTP ${res?.status}`;
+            console.warn('Dialog submit failed', pathUsed, msg);
+            // restore optimistic UI
+            try { setDialogResponse(dialogResponse); } catch (e) {}
+            try { setDialogMilestone(answeredFollowUp); } catch (e) {}
+            try { setLessons((prev) => prev.map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, completed: false } : m))); } catch (e) {}
+            return;
+          }
+
+          // parse response
+          let answerObj: any = null;
+          let aiQuestion: string | undefined;
+          const candidates = [data, data?.data, data?.result, data?.value].filter(Boolean);
+          for (const c of candidates) {
+            if (!c) continue;
+            if (c.answer) { answerObj = c.answer; break; }
+            if (c.Answer) { answerObj = c.Answer; break; }
+            if (c.taskAnswerId || c.TaskAnswerId || c.biographyMilestoneId || c.BiographyMilestoneId) { answerObj = c; break; }
+            if (c.value && (c.value.answer || c.value.Answer)) { answerObj = c.value.answer || c.value.Answer; break; }
+          }
+          if (!answerObj && data?.Answer) answerObj = data.Answer;
+          if (!answerObj && data?.answer) answerObj = data.answer;
+          aiQuestion = data?.aiQuestion ?? data?.AIQuestion ?? data?.AIquestion ?? answerObj?.aiTask ?? answerObj?.AITask ?? undefined;
+
+          const created = answerObj ?? data ?? null;
+          const normalized = created ? {
+            id: created?.id ?? created?.taskAnswerId ?? created?.TaskAnswerId ?? null,
+            biographyMilestoneId: created?.biographyMilestoneId ?? created?.BiographyMilestoneId ?? payload.biographyMilestoneId,
+            aiTask: aiQuestion ?? (created?.aiTask ?? created?.AITask ?? null),
+            answer: created?.answer ?? created?.Answer ?? null,
+            inference: created?.inference ?? null,
+            conversationId: created?.conversationId ?? null,
+            parentTaskAnswerId: created?.parentTaskAnswerId ?? null,
+            raw: created,
+          } : null;
+
+          const aiText = normalized?.aiTask ? String(normalized.aiTask).trim() : '';
+          const ansText = normalized?.answer ? String(normalized.answer).trim() : '';
+          const lowerAi = aiText.toLowerCase();
+          const isUnclear = !normalized || ((aiText.length < 10) && (ansText.length < 20)) || lowerAi.includes('follow_up_task') || lowerAi.includes('generate_task_follow_up') || lowerAi.includes('generate_follow_up');
+
+          if (isUnclear) {
+            try { setInlineToastVisible(true); setTimeout(() => setInlineToastVisible(false), 2000); } catch (e) { console.debug('inline toast failed', e); }
+            // Do NOT overwrite the current seed task when AI generation is unclear — keep the existing task as-is
+            return;
+          }
+
+          if (normalized) {
+            setLastFollowUp(normalized);
+          }
+
+          try { setLastAnsweredQuestion(dialogMilestone?.task ?? dialogMilestone?.question ?? null); } catch (e) {}
+
+          const newTaskText = aiQuestion ?? (answeredFollowUp?.task ?? dialogMilestone?.task ?? dialogMilestone?.question ?? dialogResponse);
+          // Replace seed task with AI follow-up and keep dialog open
+          setDialogMilestone((prev) => (prev ? { ...prev, task: newTaskText, aiTask: newTaskText, completed: false } : prev));
+            setLessons((prev) => prev.map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, task: newTaskText, aiTask: newTaskText, completed: false } : m)));
+
+        } catch (err) {
+          console.error('Dialog background submit failed', err);
+          try { setDialogMilestone(answeredFollowUp); } catch (e) {}
+        } finally {
+          setDialogLoading(false);
+        }
+      })();
+
+      // Return immediately to make submit feel instant
+      return;
+
+    } catch (err) {
+      console.error('Submit milestone response failed', err);
+      alert('Network error while submitting response');
+    } finally {
+      setDialogLoading(false);
+    }
+  };
+
+  return (
+    <div className="w-full mt-4">
+      <div className="flex justify-center">
+
+        <div className="w-full max-w-5xl flex flex-col items-center">
+          <div className="w-full flex justify-center mb-4">
+            <Button size="sm" className="bg-blue-600 text-white text-xs px-3 py-1 rounded-md" onClick={() => {
+              const course = {
+                id: 'personality-test-course',
+                title: 'Personality Test',
+                university: 'Anansi University',
+                duration: 'Self-paced',
+                price: 0,
+                milestones: lessons.map((l:any)=>({ id: l.id, topic: l.title, objective: l.objective, task: l.task }))
+              };
+              setSelectedCourseDetails(course);
+              setShowCourseDetails(true);
+            }}>Start Course</Button>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-4">
+            {lessons.map((lesson) => (
+              <div key={lesson.id} className="w-full flex justify-center">
+                <Card className="w-full max-w-md h-36 text-center rounded-lg shadow-lg overflow-hidden border border-electric-teal/10 bg-gradient-to-br from-electric-teal/5 to-white">
+                  <CardContent className="p-3 flex flex-col justify-between h-full">
+                    <div className="text-xs font-semibold leading-tight break-words whitespace-normal text-gray-900">{lesson.title}</div>
+                    {lesson.objective ? <div className="text-[11px] text-gray-600 mt-1 line-clamp-2 overflow-hidden">{lesson.objective}</div> : null}
+                    <div className="mt-2 flex justify-center">
+                      <Button size="sm" className="text-xs px-3 py-1 bg-electric-teal text-white hover:bg-electric-teal/90 rounded-md" onClick={() => openMilestoneDialog(lesson)}>{lesson.completed ? 'View' : 'Start'}</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            ))}
+          </div>
+
+          {showCourseDetails && selectedCourseDetails && (
+            <div className="w-full max-w-2xl mx-auto mt-6">
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <h3 className="text-sm font-semibold">{selectedCourseDetails.title}</h3>
+                      <div className="text-xs text-gray-600">{selectedCourseDetails.university} • {selectedCourseDetails.duration} • {selectedCourseDetails.price === 0 ? 'Free' : selectedCourseDetails.price}</div>
+                    </div>
+                    <div>
+                      <Button size="sm" className="text-xs" onClick={() => { setShowCourseDetails(false); setSelectedCourseDetails(null); }}>Close</Button>
+                    </div>
+                  </div>
+
+                  <div className="mb-4">
+                    <h4 className="text-xs font-semibold mb-2">Milestones:</h4>
+                    <div className="space-y-2">
+                      {selectedCourseDetails.milestones.map((m:any) => (
+                        <div key={m.id} className="p-3 border rounded hover:bg-gray-50 cursor-pointer" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective, task: m.task })}>
+                          <div className="text-sm font-medium">{m.topic}</div>
+                          {m.objective ? <div className="text-xs text-gray-600">{m.objective}</div> : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </div>
+
+        {/* Milestone detail dialog */}
+        <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) { setDialogOpen(false); setDialogMilestone(null); } }}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center space-x-2"><span>{dialogMilestone?.title ?? 'Milestone'}</span></DialogTitle>
+              <DialogDescription><span className="text-xs text-muted-foreground">Objective & Seed Task</span></DialogDescription>
+            </DialogHeader>
+
+            <div className="p-2">
+              <div className="mb-3"><div className="text-[13px] font-semibold">Objective</div><div className="text-sm text-gray-700">{dialogMilestone?.objective ?? 'No objective provided.'}</div></div>
+              <div className="mb-3"><div className="text-[13px] font-semibold">Seed task</div><div className="text-sm text-gray-700 mb-2">{dialogMilestone?.aiTask ?? dialogMilestone?.task ?? 'No seed task provided.'}</div>
+                <div className="relative">{inlineToastVisible && (<InlineToast message="Kindly give a clearer response" blink />)}
+                  <textarea value={dialogResponse} onChange={(e) => setDialogResponse(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!dialogLoading && dialogResponse.trim()) submitDialog(); } }} className="w-full p-2 border rounded text-sm" placeholder="Type your response here" rows={4} />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+  <Button type="button" variant="ghost" onClick={() => { setDialogOpen(false); setDialogMilestone(null); }}>Cancel</Button>
+  <Button type="button" onClick={() => submitDialog()} disabled={dialogLoading || !dialogResponse.trim()}>{dialogLoading ? 'Submitting...' : 'Submit'}</Button>
+</div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+      </div>
+    </div>
+  );
+};
+
+
+
+const Milestones = () => {
+  const [milestones, setMilestones] = useState<ApiMilestone[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showApiMilestones, setShowApiMilestones] = useState(false);
+  const [selectedMilestone, setSelectedMilestone] = useState<ApiMilestone | null>(null);
+  const [responseText, setResponseText] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const location = useLocation();
+  const targetMilestoneIdRef = useRef<string | null>(null);
+
+  const [lastFollowUp, setLastFollowUp] = useState<any | null>(null);
+  const [lastApiResponse, setLastApiResponse] = useState<any | null>(null);
+  // debug UI removed: no debugVisible/debugContent/fetchStatus state
+
+  // IntroCards component: three presentable cards with CTA
+  const IntroCards = () => {
+    const navigate = useNavigate();
+
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+        <Card className="shadow-lg hover:shadow-xl transition">
+          <CardContent className="p-4 font-sans">
+            <div className="flex items-start gap-3">
+              <div className="rounded-full bg-electric-teal/10 p-2">
+                <Users className="h-5 w-5 text-electric-teal" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold mb-1">Why you need your own AI</h3>
+                <p className="text-xs text-gray-700 leading-7">Capture your preferences and automate routine decisions.</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-lg hover:shadow-xl transition">
+          <CardContent className="p-4 font-sans">
+            <div className="flex items-start gap-3">
+              <div className="rounded-full bg-ai-accent/10 p-2">
+                <Sparkles className="h-5 w-5 text-ai-accent" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold mb-1">Anansi AI provides the solution</h3>
+                <p className="text-xs text-gray-700 leading-7">Tailored AI agents that learn from you and boost productivity.</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-lg hover:shadow-xl transition">
+          <CardContent className="p-4 flex flex-col justify-between font-sans">
+            <div>
+              <div className="flex items-start gap-3">
+                <div className="rounded-full bg-neural-blue/10 p-2">
+                  <Target className="h-5 w-5 text-neural-blue" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold mb-1">Start your personality test</h3>
+                  <p className="text-xs text-gray-700 leading-7">Five quick steps to teach your AI who you are — fast and private.</p>
+                </div>
+              </div>
+            </div>
+
+              </CardContent>
+        </Card>
+      </div>
+    );
+  };
+
+
+
+  // If navigated with state (via react-router), use location state to pre-select a milestone
+  let navStateMilestoneId: string | null = null;
+  try {
+    // Try to safely read history state if available (react-router exposes via window.history.state)
+    const hist = (window as any).history?.state ?? null;
+    if (hist && hist.idx !== undefined && hist.state) {
+      // react-router stores push state under 'state'
+      const s = hist.state as any;
+      navStateMilestoneId = s?.milestoneId ?? s?.milestone?.id ?? null;
+    }
+  } catch (e) {
+    // ignore
+  }
+
+  const adjustTextareaHeight = (el?: HTMLTextAreaElement | null) => {
+    const ta = el || textareaRef.current;
+    if (!ta) return;
+    ta.style.overflowY = 'hidden';
+    ta.style.height = 'auto';
+    // set exact height to content height so it grows per line/sentence
+    ta.style.height = `${Math.max(44, ta.scrollHeight + 2)}px`;
+  };
+
+  const currentWeek = 1;
+  const totalWeeks = 9;
+
+  console.log("Milestones component mounted/rendered");
+
+  const twinData = {
+    name: "Alex Learning Twin",
+    accuracy: 78,
+    totalInteractions: 342,
+    weeklyProgress: 85,
+    currentStreak: 12,
+    completedTasks: 47,
+    totalTasks: 65,
+    timeSpent: "4.5 hrs",
+    focusArea: "Critical Thinking",
+    learningStyle: "Visual & Interactive",
+    strengths: ["Problem Solving", "Creative Expression", "Digital Collaboration"],
+    nextGoal: "Master independent decision-making patterns",
+  };
+
+  const COURSE_ID = 44; // Personality Test course id
+  const milestonesRef = useRef<ApiMilestone[]>([]);
+  // background=true means run silently and do not toggle loading state or clear UI
+  const loadAllMilestones = async (background = true) => {
+    if (!background) setLoading(true);
+
+    if (typeof navigator !== 'undefined' && (navigator as any).onLine === false) {
+      if (!background) setLoading(false);
+      console.debug('Offline: cannot fetch milestones');
+      // keep existing milestones displayed when offline to avoid UI blinking
+      setShowApiMilestones(false);
+      return;
+    }
+
+    // Try course-specific endpoints first to ensure we only load Personality Test (course 44)
+    const coursePaths = [
+      `api/biography-milestones?biographyCourseId=${COURSE_ID}`,
+      `biography-milestones?biographyCourseId=${COURSE_ID}`,
+      `api/biography-milestones?courseId=${COURSE_ID}`,
+      `biography-milestones?courseId=${COURSE_ID}`,
+      `api/biography-milestones/course/${COURSE_ID}/milestones`,
+      `biography-milestones/course/${COURSE_ID}/milestones`,
+      `api/biography-milestones/biography-course/${COURSE_ID}/milestones`,
+      `biography-milestones/biography-course/${COURSE_ID}/milestones`,
+    ];
+
+    const fallbackPaths = [
+      'api/biography-milestones/milestones',
+      'biography-milestones/milestones',
+      'api/biography-milestones',
+      'biography-milestones',
+    ];
+
+    let success = false;
+    let lastDebug: any = null;
+
+    const allPaths = [...coursePaths, ...fallbackPaths];
+
+    for (const p of allPaths) {
+      try {
+        console.debug('loadAllMilestones trying', p);
+        let res: Response | null = null;
+        try { res = await apiFetch(p, { method: 'GET', headers: { 'Content-Type': 'application/json', Accept: 'application/json' } }); } catch (e) { res = null; console.debug('apiFetch threw for', p, e); }
+
+        let used = 'apiFetch';
+        let text = '';
+        let data: any = null;
+
+        if (!res) {
+          try {
+            const rel = '/' + p.replace(/^\/+/, '');
+            const r2 = await fetch(rel, { method: 'GET', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, credentials: 'same-origin' });
+            res = r2 as any;
+            used = 'fetch-rel';
+          } catch (e) { console.debug('fetch-rel failed for', p, e); }
+        }
+
+        if (res) {
+          try { text = await res.text(); } catch (e) { text = ''; }
+          try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+        }
+
+        if ((!res || res.status === 599 || !data) ) {
+          try {
+            const full = apiUrl(p);
+            const r3 = await fetch(full, { method: 'GET', headers: { 'Content-Type': 'application/json', Accept: 'application/json' } });
+            res = r3 as any;
+            used = 'fetch-full';
+            try { text = await res.text(); } catch (e) { text = ''; }
+            try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+          } catch (e) { console.debug('fetch-full failed for', p, e); }
+        }
+
+        lastDebug = { path: p, used, status: res ? res.status : 'no-response', text: String(text).slice(0, 200) };
+        try { setLastApiResponse(data ?? text ?? (res ? { status: res.status } : null)); } catch (e) {}
+        
+        if (!res || !res.ok) {
+          console.debug('loadAllMilestones non-ok', p, res && res.status, data);
+          continue;
+        }
+
+        let arr: any[] = [];
+        if (Array.isArray(data)) arr = data;
+        else if (Array.isArray(data?.items)) arr = data.items;
+        else if (Array.isArray(data?.data)) arr = data.data;
+        else if (Array.isArray(data?.taskAnswers)) arr = data.taskAnswers;
+        else if (Array.isArray(data?.milestones)) arr = data.milestones;
+
+        if (!arr || arr.length === 0) {
+          console.debug('loadAllMilestones found no array in', p, data);
+          continue;
+        }
+
+        // If we used a course-specific path, filter strictly by course id when possible
+        const courseFiltered = arr.filter((it:any)=>{
+          try {
+            if (it == null) return false;
+            if (it?.biographyCourseId && Number(it.biographyCourseId) === COURSE_ID) return true;
+            if (it?.courseId && Number(it.courseId) === COURSE_ID) return true;
+            if (it?.milestoneSetId && Number(it.milestoneSetId) === COURSE_ID) return true;
+            if (it?.course && (Number(it.course?.id) === COURSE_ID || Number(it.course?.courseId) === COURSE_ID)) return true;
+            return true; // if no course info present, allow and rely on path selection
+          } catch(e){ return false; }
+        });
+
+        // Remove generic seeded titles like "Milestone 1: ..." which shouldn't come from DB
+const isGenericMilestoneTitle = (t: any) => {
+  if (!t) return false;
+  try {
+    const s = String(t).trim();
+    // matches 'Milestone 1: ...' or 'Milestone 2' at start
+    if (/^milestone\s*\d+\b[:\-\s]/i.test(s)) return true;
+    // also catch titles that are exactly 'Milestone 1' etc
+    if (/^milestone\s*\d+$/i.test(s)) return true;
+    return false;
+  } catch (e) { return false; }
+};
+
+const finalArr = (courseFiltered.length ? courseFiltered : arr).filter((it:any) => {
+  const title = it?.title ?? it?.topic ?? it?.name ?? '';
+  return !isGenericMilestoneTitle(title);
+});
+
+        const mapped: ApiMilestone[] = finalArr.map((item: any, i: number) => ({
+          id: String(item?.id ?? item?.milestoneId ?? i),
+          week: Number(item?.week ?? item?.weekNumber ?? i + 1) || (i + 1),
+          topic: item?.title ?? item?.topic ?? item?.name ?? String(i + 1),
+          objective: item?.objective ?? item?.description ?? '',
+          task: item?.task ?? item?.tasks ?? item?.taskDescription ?? '',
+          phase: (item?.phase as 'autobiography' | 'biography') ?? 'autobiography',
+          completed: Boolean(item?.completed ?? false),
+          completedAt: item?.completedAt,
+          progress: Number(item?.progress ?? 0),
+        }));
+
+        mapped.sort((a, b) => (a.week || 0) - (b.week || 0));
+
+        // Only update UI state if mapped data changed to avoid flicker
+        try {
+          const mappedJson = JSON.stringify(mapped);
+          const currentJson = JSON.stringify(milestonesRef.current || []);
+          if (mappedJson !== currentJson) {
+            setMilestones(mapped);
+            milestonesRef.current = mapped;
+            setShowApiMilestones(true);
+            setSelectedMilestone((prev) => prev ?? mapped[0]);
+          } else {
+            // no change, keep existing UI silently
+            console.debug('loadAllMilestones: no changes detected, skipping setMilestones');
+          }
+        } catch (e) {
+          // fallback to setting state if comparison fails
+          setMilestones(mapped);
+          milestonesRef.current = mapped;
+          setShowApiMilestones(true);
+          setSelectedMilestone((prev) => prev ?? mapped[0]);
+        }
+
+        success = true;
+        break;
+      } catch (err) {
+        console.debug('loadAllMilestones attempt failed for', p, err);
+        continue;
+      }
+    }
+
+    if (!success) {
+      console.debug('loadAllMilestones: no milestones found from tried endpoints');
+      // keep existing milestones to avoid flicker; indicate no API-driven milestones
+      setShowApiMilestones(false);
+    }
+
+    if (!background) setLoading(false);
+  };
+
+  useEffect(() => {
+    setShowApiMilestones(false);
+    // capture navigation state if provided
+    try {
+      const s: any = (location && (location as any).state) || null;
+      if (s && (s.milestoneId || s.milestone)) {
+        targetMilestoneIdRef.current = s.milestoneId ?? (s.milestone && (s.milestone.id ?? s.milestone.milestoneId));
+      }
+    } catch (e) {
+      // ignore
+    }
+  }, [location]);
+
+  // On mount, load milestones from server so UI is DB-driven
+  useEffect(() => {
+    (async () => {
+      try {
+        // run initial fetch in background so UI is not blocked or flickering
+        loadAllMilestones(true).catch((e)=>{ console.debug('background loadAllMilestones failed on mount', e); });
+      } catch (e) {
+        console.debug('loadAllMilestones failed on mount', e);
+      }
+    })();
+  }, []);
+
+  // keep ref up to date so comparisons are accurate
+  useEffect(() => { milestonesRef.current = milestones; }, [milestones]);
+
+  // Recalculate textarea height whenever width mode or content changes
+  useEffect(() => {
+    // slight delay to allow layout to update when width changes
+    const t = setTimeout(() => adjustTextareaHeight(), 50);
+    return () => clearTimeout(t);
+  }, [responseText]);
+
+  const getIconForWeek = (week: number) => {
+    const iconMap = {
+      1: Users,
+      2: BookOpen,
+      3: Zap,
+      4: MessageSquare,
+      5: Zap,
+      6: Sparkles,
+      7: Users,
+      8: Award,
+      9: Crown,
+    };
+    return iconMap[week as keyof typeof iconMap] || Target;
+  };
+
+  const getColorForWeek = (week: number) => {
+    const colorMap = {
+      1: "from-blue-500 to-cyan-500",
+      2: "from-green-500 to-emerald-500",
+      3: "from-purple-500 to-pink-500",
+      4: "from-orange-500 to-red-500",
+      5: "from-indigo-500 to-blue-500",
+      6: "from-cyan-500 to-blue-500",
+      7: "from-green-500 to-teal-500",
+      8: "from-purple-500 to-indigo-500",
+      9: "from-yellow-500 to-orange-500",
+    };
+    return colorMap[week as keyof typeof colorMap] || "from-gray-500 to-gray-600";
+  };
+
+  // activeMilestones is only from API now
+  const activeMilestones = showApiMilestones && milestones.length > 0 ? milestones : [];
+  const currentMilestone = selectedMilestone || activeMilestones.find((m) => m.week === currentWeek) || activeMilestones[0] || null;
+  const completedWeeks = activeMilestones.filter((m) => m.completed).length;
+  const progressPercentage = (completedWeeks / totalWeeks) * 100;
+
+  const analytics = {
+    tasksCompleted: twinData.completedTasks,
+    totalTasks: twinData.totalTasks,
+    twinAccuracy: twinData.accuracy,
+    weeklyProgress: twinData.weeklyProgress,
+    streakDays: twinData.currentStreak,
+    timeSpent: twinData.timeSpent,
+    focusArea: twinData.focusArea,
+    insights: twinData.nextGoal,
+  };
+
+  const handleSubmitResponse = async () => {
+    if (!currentMilestone) {
+      alert("Select a milestone before submitting your response.");
+      return;
+    }
+
+    const biographyMilestoneId = currentMilestone.id ?? "";
+
+    const payload: Record<string, any> = {
+      biographyMilestoneId,
+      conversationId: null,
+      parentTaskAnswerId: null,
+      aiTask: "",
+      answer: responseText || "",
+      inference: "",
+    };
+
+    // Debug: log payload to console as JSON to ensure values are visible
+    console.log("Follow-up payload (json):", JSON.stringify(payload));
+
+    // Optimistic UI: apply user's response immediately so submit feels instant
+    const userResponseOptimistic = responseText;
+    try { setResponseText(""); } catch (e) { console.debug('clear response failed', e); }
+    if (currentMilestone) {
+      const optimisticText = userResponseOptimistic;
+      // Do not overwrite the seed task; only mark completed optimistically
+      setMilestones((prev) => prev.map((m) => (String(m.id) === String(currentMilestone.id) ? { ...m, completed: true, completedAt: new Date().toISOString() } : m)));
+      setSelectedMilestone((prev) => (prev ? { ...prev, completed: true, completedAt: new Date().toISOString() } : prev));
+    }
+
+    setLoading(true);
+    try {
+      let pathUsed = 'api/biography-milestones/generate-follow-up-task';
+      let res = await apiFetch(pathUsed, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) });
+      let text = '';
+      try { text = await res.text(); } catch (e) { text = ''; }
+      let data: any = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+
+      const needWrapper = (!res.ok && res.status === 400 && text && String(text).toLowerCase().includes('createtaskanswerdto'));
+      if (needWrapper) {
+        pathUsed = 'api/biography-milestones/generate-follow-up-task (wrapped)';
+        try {
+          res = await apiFetch('api/biography-milestones/generate-follow-up-task', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ createTaskAnswerDto: payload }) });
+          text = '';
+          try { text = await res.text(); } catch (e) { text = ''; }
+          try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+        } catch (e) { console.debug('wrapped retry failed', e); }
+      }
+
+      // capture raw response
+      try { setLastApiResponse(data ?? text ?? { status: res?.status }); } catch (e) {}
+
+      if (!res.ok) {
+        const msg = (data && (data.message || data.error)) || text || `HTTP ${res?.status}`;
+        console.warn('Failed to create follow-up task:', msg);
+        alert('Failed to create follow-up task: ' + msg);
+        setLoading(false);
+        return;
+      }
+
+      let answerObj: any = null;
+      let aiQuestion: string | undefined;
+      const candidates = [data, data?.data, data?.result, data?.value].filter(Boolean);
+      for (const c of candidates) {
+        if (!c) continue;
+        if (c.answer) { answerObj = c.answer; break; }
+        if (c.Answer) { answerObj = c.Answer; break; }
+        if (c.taskAnswerId || c.TaskAnswerId || c.biographyMilestoneId || c.BiographyMilestoneId) { answerObj = c; break; }
+        if (c.value && (c.value.answer || c.value.Answer)) { answerObj = c.value.answer || c.value.Answer; break; }
+      }
+      if (!answerObj && data?.Answer) answerObj = data.Answer;
+      if (!answerObj && data?.answer) answerObj = data.answer;
+      aiQuestion = data?.aiQuestion ?? data?.AIQuestion ?? data?.aiQuestion ?? answerObj?.aiTask ?? answerObj?.AITask ?? undefined;
+
+      const created = answerObj ?? data ?? null;
+      const normalized = created ? {
+        id: created?.id ?? created?.taskAnswerId ?? created?.TaskAnswerId ?? null,
+        biographyMilestoneId: created?.biographyMilestoneId ?? created?.BiographyMilestoneId ?? biographyMilestoneId,
+        aiTask: aiQuestion ?? created?.aiTask ?? created?.AITask ?? null,
+        answer: created?.answer ?? created?.Answer ?? null,
+        inference: created?.inference ?? null,
+        conversationId: created?.conversationId ?? null,
+        parentTaskAnswerId: created?.parentTaskAnswerId ?? null,
+        raw: created,
+      } : null;
+
+      const aiText = normalized?.aiTask ? String(normalized.aiTask).trim() : '';
+      const ansText = normalized?.answer ? String(normalized.answer).trim() : '';
+      const lowerAi = aiText.toLowerCase();
+      const isUnclear = !normalized || ((aiText.length < 10) && (ansText.length < 20)) || lowerAi.includes('follow_up_task') || lowerAi.includes('generate_task_follow_up') || lowerAi.includes('generate_follow_up');
+
+      try { setResponseText(''); } catch(e) { console.debug('clear response failed', e); }
+
+      if (isUnclear) {
+        try { toast({ title: 'Kindly give a clearer response', blink: true, duration: 3000 }); } catch(e) { console.debug('toast', e); }
+        // AI generation unclear — do not overwrite the existing milestone task. Keep current task as-is.
+        setLoading(false);
+        return;
+      }
+
+      if (normalized) {
+        setLastFollowUp(normalized);
+      }
+
+      try { setLastAnsweredQuestion(currentMilestone?.task ?? currentMilestone?.question ?? null); } catch (e) {}
+
+      // Replace the current task with the AI question and mark NOT completed so the cycle continues
+      if (currentMilestone) {
+        const replacementTask = normalized?.aiTask ?? currentMilestone.task ?? currentMilestone.question ?? '';
+        setMilestones((prev) => prev.map((m) => (String(m.id) === String(currentMilestone.id) ? { ...m, task: replacementTask, aiTask: replacementTask, completed: false, completedAt: undefined } : m)));
+        setSelectedMilestone((prev) => (prev ? { ...prev, task: replacementTask, aiTask: replacementTask, completed: false, completedAt: undefined } : prev));
+      }
+
+    } catch (err) {
+      console.error("Submit error:", err);
+      alert("Network error while creating follow-up task.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2 sm:space-y-3 lg:space-y-4 max-w-full mobile-scroll-safe">
+
+      {/* Personality Course block inserted to replace the CTA link; wide full-page UI */}
+      <PersonalityCourseBlock milestones={milestones} showApiMilestones={showApiMilestones} setLastApiResponse={setLastApiResponse} setLastFollowUp={setLastFollowUp} />
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 mb-4 sm:mb-6">
+        <Card className="bg-gradient-to-br from-neural-blue/5 to-electric-teal/5 border-electric-teal/20">
+          <CardContent className="p-2 sm:p-3 text-center">
+            <div className="flex items-center justify-center gap-1 mb-1">
+              <Target className="h-3 w-3 sm:h-4 sm:w-4 text-electric-teal" />
+              <div className="text-sm font-bold text-electric-teal">{analytics.tasksCompleted}</div>
+            </div>
+            <div className="text-[10px] sm:text-xs text-gray-800 dark:text-gray-200 font-medium">Tasks Done</div>
+            <div className="text-[10px] sm:text-xs text-electric-teal">of {analytics.totalTasks}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-cyber-blue/5 to-neural-blue/5 border-cyber-blue/20">
+          <CardContent className="p-2 sm:p-3 text-center">
+            <div className="flex items-center justify-center gap-1 mb-1">
+              <Zap className="h-3 w-3 sm:h-4 sm:w-4 text-cyber-blue" />
+              <div className="text-sm font-bold text-cyber-blue">{analytics.twinAccuracy}%</div>
+            </div>
+            <div className="text-[10px] sm:text-xs text-gray-800 dark:text-gray-200 font-medium">Twin Accuracy</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-ai-accent/5 to-electric-teal/5 border-ai-accent/20">
+          <CardContent className="p-2 sm:p-3 text-center">
+            <div className="flex items-center justify-center gap-1 mb-1">
+              <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 text-ai-accent" />
+              <div className="text-sm font-bold text-ai-accent">{analytics.weeklyProgress}%</div>
+            </div>
+            <div className="text-[10px] sm:text-xs text-gray-800 dark:text-gray-200 font-medium">Week Progress</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-neural-blue/5 to-ai-accent/5 border-neural-blue/20">
+          <CardContent className="p-2 sm:p-3 text-center">
+            <div className="flex items-center justify-center gap-1 mb-1">
+              <Clock className="h-3 w-3 sm:h-4 sm:w-4 text-neural-blue" />
+              <div className="text-sm font-bold text-neural-blue">{analytics.timeSpent}</div>
+            </div>
+            <div className="text-[10px] sm:text-xs text-gray-800 dark:text-gray-200 font-medium">This Week</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Overall Progress */}
+      <Card className="mb-4 sm:mb-6">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-xs font-semibold">Overall Journey</h3>
+            <Badge variant="secondary" className="text-[10px] sm:text-xs">Week {currentWeek} of {totalWeeks}</Badge>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2 sm:h-3 mb-2">
+            <div className="bg-gradient-to-r from-electric-teal to-cyber-blue h-2 sm:h-3 rounded-full transition-all duration-300" style={{ width: `${progressPercentage}%` }}></div>
+          </div>
+          <p className="text-[10px] sm:text-xs text-gray-800 dark:text-gray-200 font-medium">{completedWeeks} weeks completed • {totalWeeks - completedWeeks} weeks remaining</p>
+        </CardContent>
+      </Card>
+
+    </div>
+  );
+};
+
+export default Milestones;
