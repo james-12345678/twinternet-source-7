@@ -474,7 +474,8 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
                 university: 'Anansi University',
                 duration: 'Self-paced',
                 price: 0,
-                milestones: lessons.map((l:any)=>({ id: l.id, topic: l.title, objective: l.objective, task: l.task }))
+                // Do not include fallback/hardcoded milestones here to avoid showing seeded content.
+                milestones: []
               };
 
               try {
