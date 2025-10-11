@@ -400,26 +400,6 @@ const Settings = () => {
 
 
 
-        {/* Account Actions */}
-        <Card className="bg-gradient-to-br from-white to-electric-teal/8 border-cyber-blue/30 shadow-md">
-          <CardContent className="p-4">
-            <div className="flex justify-between items-center">
-              <div>
-                <Label className="text-xs font-medium">Account</Label>
-                <p className="text-xs text-foreground/80">
-                  Manage your account status
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => { logout(); navigate("/"); }}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50"
-              >
-                Sign Out
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );
