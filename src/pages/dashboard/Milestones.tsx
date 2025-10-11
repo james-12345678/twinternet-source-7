@@ -55,7 +55,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
         const mapped = milestones.slice(0, 5).map((m: any) => {
           const rawTitle = String(m.topic || m.title || m.name || '').trim();
           let displayTitle = rawTitle || String(m.id) || 'Untitled milestone';
-          let displayObjective = m.objective ?? '';
+          let displayObjective = m.objective ?? m.description ?? m.objectiveText ?? '';
           // If this milestone appears to be the 'Share with your twin' placeholder, tie it to the Personality Test
           if (/share( with)? your( )?twin?/i.test(rawTitle)) {
             displayTitle = 'Personality Test';
@@ -423,7 +423,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
                     <h4 className="text-xs font-semibold mb-2">Milestones:</h4>
                     <div className="space-y-2">
                       {selectedCourseDetails.milestones.map((m:any) => (
-                        <div key={m.id} className="p-3 border rounded hover:bg-gray-50 cursor-pointer" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective, task: m.task })}>
+                        <div key={m.id} className="p-3 border rounded hover:bg-gray-50 cursor-pointer" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective ?? m.description ?? m.objectiveText, task: m.task })}>
                           <div className="text-sm font-medium">{m.topic}</div>
                           {m.objective ? <div className="text-xs text-gray-600">{m.objective}</div> : null}
                         </div>
@@ -445,7 +445,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
             </DialogHeader>
 
             <div className="p-2">
-              <div className="mb-3"><div className="text-[13px] font-semibold">Objective</div><div className="text-sm text-gray-700">{dialogMilestone?.objective ?? 'No objective provided.'}</div></div>
+              <div className="mb-3"><div className="text-[13px] font-semibold">Objective</div><div className="text-sm text-gray-700">{dialogMilestone?.objective ?? dialogMilestone?.description ?? dialogMilestone?.objectiveText ?? 'No objective provided.'}</div></div>
               <div className="mb-3"><div className="text-[13px] font-semibold">Seed task</div><div className="text-sm text-gray-700 mb-2">{dialogMilestone?.aiTask ?? dialogMilestone?.task ?? 'No seed task provided.'}</div>
                 <div className="relative">{inlineToastVisible && (<InlineToast message="Kindly give a clearer response" blink />)}
                   <textarea value={dialogResponse} onChange={(e) => setDialogResponse(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!dialogLoading && dialogResponse.trim()) submitDialog(); } }} className="w-full p-2 border rounded text-sm" placeholder="Type your response here" rows={4} />
