@@ -390,7 +390,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
       <div className="flex justify-center">
 
         <div className="w-full max-w-5xl flex flex-col items-center">
-          <div className="w-full flex justify-center mb-4">
+          <div className="w-full flex flex-col items-center justify-center mb-4"><p className="text-xs text-gray-600 mb-2 max-w-xl text-center">Take this short assessment to teach your Twin about your personality and preferences — it helps your Twin reflect your tone, values, and work style.</p>
             <Button size="sm" className="bg-blue-600 text-white text-xs px-3 py-1 rounded-md" onClick={async () => {
               // Try to fetch an authoritative "Personality Test" course from the backend. If unavailable,
               // fall back to the locally assembled course built from lessons so UI remains functional.
@@ -461,15 +461,15 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
             }}>Start Course</Button>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 justify-items-center">
             {lessons.map((lesson) => (
               <div key={lesson.id} className="w-full flex justify-center">
-                <Card className="w-full max-w-md h-36 text-center rounded-lg shadow-lg overflow-hidden border border-electric-teal/10 bg-gradient-to-br from-electric-teal/5 to-white">
-                  <CardContent className="p-3 flex flex-col justify-between h-full">
-                    <div className="text-xs font-semibold leading-tight break-words whitespace-normal text-gray-900">{lesson.title}</div>
-                    {lesson.objective ? <div className="text-[11px] text-gray-600 mt-1 line-clamp-2 overflow-hidden">{lesson.objective}</div> : null}
+                <Card className="w-full max-w-sm h-28 text-center rounded-lg shadow-sm overflow-hidden border border-electric-teal/10 bg-gradient-to-br from-electric-teal/5 to-white">
+                  <CardContent className="p-2 flex flex-col justify-between h-full">
+                    <div className="text-xs font-medium leading-tight break-words whitespace-normal text-gray-900">{lesson.title}</div>
+                    {lesson.objective ? <div className="text-[11px] text-gray-600 mt-1 line-clamp-2">{lesson.objective}</div> : null}
                     <div className="mt-2 flex justify-center">
-                      <Button size="sm" className="text-xs px-3 py-1 bg-electric-teal text-white hover:bg-electric-teal/90 rounded-md" onClick={() => openMilestoneDialog(lesson)}>{lesson.completed ? 'View' : 'Start'}</Button>
+                      <Button size="sm" className="text-xs px-2 py-1 bg-electric-teal text-white hover:bg-electric-teal/90 rounded-md" onClick={() => openMilestoneDialog(lesson)}>{lesson.completed ? 'View' : 'Start'}</Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -493,9 +493,9 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
 
                   <div className="mb-4">
                     <h4 className="text-xs font-semibold mb-2">Milestones:</h4>
-                    <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {selectedCourseDetails.milestones.map((m:any) => (
-                        <div key={m.id} className="p-3 border rounded hover:bg-gray-50 cursor-pointer" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective ?? m.description ?? m.objectiveText, task: m.task })}>
+                        <div key={m.id} className="p-2 border rounded hover:bg-gray-50 cursor-pointer text-sm" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective ?? m.description ?? m.objectiveText, task: m.task })}>
                           <div className="text-sm font-medium">{m.topic}</div>
                           {m.objective ? <div className="text-xs text-gray-600">{m.objective}</div> : null}
                         </div>
