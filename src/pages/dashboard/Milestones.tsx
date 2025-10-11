@@ -461,12 +461,12 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
             }}>Start Course</Button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 justify-items-center">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 justify-items-start">
             {lessons.map((lesson) => (
               <div key={lesson.id} className="w-full flex justify-center">
                 <Card className="w-full max-w-xs h-24 text-center rounded-lg shadow-sm overflow-hidden bg-gradient-to-br from-logo-teal/5 to-logo-blue/5 border border-logo-teal/10">
                   <CardContent className="p-2 flex flex-col justify-between h-full">
-                    <div className="text-xs font-medium leading-tight break-words whitespace-normal text-gray-900">{lesson.title}</div>
+                    <div className="text-[11px] font-medium leading-tight break-words whitespace-normal text-gray-900">{lesson.title}</div>
                     {lesson.objective ? <div className="text-[11px] text-gray-600 mt-1 line-clamp-2">{lesson.objective}</div> : null}
                     <div className="mt-2 flex justify-center">
                       <Button size="sm" className="text-xs px-2 py-1 bg-electric-teal text-white hover:bg-electric-teal/90 rounded-md" onClick={() => openMilestoneDialog(lesson)}>{lesson.completed ? 'View' : 'Start'}</Button>
@@ -489,11 +489,11 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
                   </div>
 
                   <div className="mb-4">
-                    <div className="grid grid-cols-1 gap-2">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                       {selectedCourseDetails.milestones.map((m:any) => (
-                        <div key={m.id} className="p-2 rounded cursor-pointer text-sm bg-gradient-to-br from-logo-teal/5 to-logo-blue/5 border border-logo-teal/10" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective ?? m.description ?? m.objectiveText, task: m.task })}>
-                          <div className="text-sm font-medium">{m.topic}</div>
-                          {m.objective ? <div className="text-xs text-gray-600">{m.objective}</div> : null}
+                        <div key={m.id} className="p-2 rounded cursor-pointer text-[12px] bg-gradient-to-br from-logo-teal/5 to-logo-blue/5 border border-logo-teal/10" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective ?? m.description ?? m.objectiveText, task: m.task })}>
+                          <div className="text-[12px] font-medium truncate">{m.topic}</div>
+                          {m.objective ? <div className="text-[11px] text-gray-600">{m.objective}</div> : null}
                         </div>
                       ))}
                     </div>
