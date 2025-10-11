@@ -546,8 +546,21 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
                 console.debug('Failed to fetch personality course from API', err);
               }
 
-              // Fallback: use locally assembled course from current lessons
-              setSelectedCourseDetails(LOCAL_FALLBACK);
+              // Fallback: use locally assembled course from current lessons but filter generic titles
+              const isGeneric = (t: any) => {
+                try {
+                  if (!t) return false;
+                  const s = String(t).trim();
+                  if (/^milestone\s*\d+\b[:\-\s]/i.test(s)) return true;
+                  if (/^milestone\s*\d+$/i.test(s)) return true;
+                  return false;
+                } catch (e) { return false; }
+              };
+              const localMilestones = Array.isArray(lessons)
+                ? lessons.map((l:any,i:number)=>({ id: String(l.id ?? `local-${i}`), topic: l.title, objective: l.objective, task: l.task })).filter((m:any)=>!isGeneric(m.topic))
+                : [];
+              const fallback = { ...LOCAL_FALLBACK, milestones: localMilestones };
+              setSelectedCourseDetails(fallback);
               setShowCourseDetails(true);
             }}>Start Course</Button>
           </div>
