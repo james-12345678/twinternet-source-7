@@ -160,7 +160,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                                             <span
                         className={`${item.locked ? "opacity-50" : ""} whitespace-nowrap text-xs 2xl:text-sm font-medium`}
                       >
-                        {item.name === "Twin Courses" ? "Courses" : item.name}
+                        {item.name}
                       </span>
                       {item.locked && (
                         <div className="w-3 h-3 rounded-full border border-muted-foreground/30 flex items-center justify-center">
@@ -203,7 +203,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                                                 <span
                           className={`${item.locked ? "opacity-50" : ""} text-center leading-tight text-[11px] font-medium`}
                         >
-                          {item.name === "Twin Courses" ? "Courses" : item.name}
+                          {item.name}
                         </span>
                         {item.locked && (
                           <div className="w-2 h-2 rounded-full border border-muted-foreground/30 flex items-center justify-center mt-1">
@@ -477,7 +477,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                           Your AI assistant
                         </p>
                       )}
-                      {item.name === "Twin Courses" && (
+                      {item.name === "Courses" && (
                         <p className="text-xs opacity-70 mt-0.5">
                           Skill development
                         </p>
