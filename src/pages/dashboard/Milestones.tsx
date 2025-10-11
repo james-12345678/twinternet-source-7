@@ -478,14 +478,11 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
           </div>
 
           {showCourseDetails && selectedCourseDetails && (
-            <div className="w-full max-w-2xl mx-auto mt-6">
+            <div className="w-full max-w-2xl mx-auto mt-2">
               <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div />
-                    <div>
-                      <Button size="sm" className="text-xs" onClick={() => { setShowCourseDetails(false); setSelectedCourseDetails(null); }}>Close</Button>
-                    </div>
+                <CardContent className="p-3">
+                  <div className="flex items-center justify-end mb-2">
+                    <button aria-label="Close" type="button" onClick={() => { setShowCourseDetails(false); setSelectedCourseDetails(null); }} className="inline-flex items-center justify-center w-8 h-8 text-sm rounded-full hover:bg-gray-100">×</button>
                   </div>
 
                   <div className="mb-4">
