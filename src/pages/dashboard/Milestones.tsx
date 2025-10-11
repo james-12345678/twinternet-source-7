@@ -466,7 +466,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
               <div key={lesson.id} className="w-full flex justify-center">
                 <Card className="w-full max-w-xs h-20 text-center rounded-md shadow-sm overflow-hidden bg-gradient-to-br from-logo-teal/5 to-logo-blue/5 border border-logo-teal/10">
                   <CardContent className="p-1 flex flex-col justify-between h-full">
-                    <div className="text-[10px] font-medium leading-tight break-words whitespace-normal text-gray-900">{lesson.title}</div>
+                    <div className="text-[10px] font-normal leading-tight break-words whitespace-normal text-gray-900">{lesson.title}</div>
                     {lesson.objective ? <div className="text-[10px] text-gray-600 mt-1 line-clamp-2">{lesson.objective}</div> : null}
                     <div className="mt-2 flex justify-center">
                       <Button size="sm" className="text-[10px] px-2 py-0.5 bg-electric-teal text-white hover:bg-electric-teal/90 rounded-sm" onClick={() => openMilestoneDialog(lesson)}>{lesson.completed ? 'View' : 'Start'}</Button>
@@ -482,14 +482,14 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
               <Card>
                 <CardContent className="p-3">
                   <div className="flex items-center justify-end mb-2">
-                    <button aria-label="Close" type="button" onClick={() => { setShowCourseDetails(false); setSelectedCourseDetails(null); }} className="inline-flex items-center justify-center w-8 h-8 text-sm rounded-full hover:bg-gray-100">×</button>
+                    <button aria-label="Close" type="button" onClick={() => { setShowCourseDetails(false); setSelectedCourseDetails(null); }} className="inline-flex items-center justify-center w-8 h-8 text-sm rounded-full hover:bg-gray-100 font-normal">×</button>
                   </div>
 
                   <div className="mb-4">
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                       {selectedCourseDetails.milestones.map((m:any) => (
                         <div key={m.id} className="p-1 rounded cursor-pointer text-[11px] bg-gradient-to-br from-logo-teal/5 to-logo-blue/5 border border-logo-teal/10" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective ?? m.description ?? m.objectiveText, task: m.task })}>
-                          <div className="text-[11px] font-medium break-words whitespace-normal">{m.topic}</div>
+                          <div className="text-[11px] font-normal break-words whitespace-normal">{m.topic}</div>
                           {m.objective ? <div className="text-[10px] text-gray-600">{m.objective}</div> : null}
                         </div>
                       ))}
@@ -505,7 +505,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
         <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) { setDialogOpen(false); setDialogMilestone(null); } }}>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle className="flex items-center space-x-2"><span>{dialogMilestone?.title ?? 'Milestone'}</span></DialogTitle>
+              <DialogTitle className="flex items-center space-x-2"><span className="font-normal">{dialogMilestone?.title ?? 'Milestone'}</span></DialogTitle>
               <DialogDescription><span className="text-xs text-muted-foreground">Objective & Seed Task</span></DialogDescription>
             </DialogHeader>
 
