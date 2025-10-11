@@ -182,6 +182,46 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
           setLessons((prev) => prev.map((m) => (String(m.id) === String(id) ? { ...m, task: follow.aiTask } : m)));
         }
       } catch (e) { console.debug('openMilestoneDialog fetch follow-up failed', e); }
+
+      // If objective missing, try to fetch authoritative milestone details from API
+      try {
+        const hasObjective = Boolean(milestone?.objective || milestone?.description || milestone?.objectiveText || dialogMilestone?.objective || dialogMilestone?.description);
+        if (hasObjective) return;
+
+        const tryPaths = [
+          `api/biography-milestones/milestones/${encodeURIComponent(id)}`,
+          `api/biography-milestones/${encodeURIComponent(id)}`,
+          `api/milestones/${encodeURIComponent(id)}`,
+          `milestones/${encodeURIComponent(id)}`,
+        ];
+
+        for (const p of tryPaths) {
+          try {
+            const res = await apiFetch(p);
+            if (!res || !res.ok) continue;
+            let json: any = null;
+            try { json = await res.json().catch(() => null); } catch { json = null; }
+            if (!json) continue;
+
+            const candidate = Array.isArray(json) ? (json[0] || null) : (json.data ?? json.result ?? json.value ?? json);
+            const obj = Array.isArray(candidate) ? candidate[0] : candidate;
+            if (!obj) continue;
+
+            const objective = obj.objective ?? obj.description ?? obj.objectiveText ?? obj.goal ?? null;
+            const task = obj.task ?? obj.seedTask ?? obj.question ?? obj.aiTask ?? null;
+
+            if (objective || task) {
+              setDialogMilestone((prev:any) => ({ ...(prev || {}), objective: prev?.objective || objective, description: prev?.description || obj.description, task: prev?.task || task }));
+              setLessons((prev:any) => prev.map((m:any) => (String(m.id) === String(id) ? { ...m, objective: m.objective || objective, task: m.task || task } : m)));
+              break;
+            }
+          } catch (e) {
+            // continue to next candidate
+          }
+        }
+      } catch (e) {
+        console.debug('fetch milestone detail failed', e);
+      }
     })();
   };
 
