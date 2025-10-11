@@ -74,13 +74,6 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         bgColor: "bg-cyber-blue/5 hover:bg-cyber-blue/10",
       },
       {
-        name: "Settings",
-        href: "/train-your-twin-app/settings",
-        icon: Settings,
-        current: location.pathname.startsWith("/train-your-twin-app/settings"),
-        bgColor: "bg-ai-accent/5 hover:bg-ai-accent/10",
-      },
-      {
         name: "Analytics",
         href: "/train-your-twin-app/analytics",
         icon: BarChart3,
