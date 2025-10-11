@@ -646,7 +646,7 @@ const TwinCourses = () => {
     // Avoid network requests if offline or API is known unreachable recently
     try {
       if (typeof navigator !== 'undefined' && (navigator as any).onLine === false) {
-        // offline ��� open view without fetching
+        // offline ���� open view without fetching
         setSelectedCourse(course);
         setShowPayment(true);
         return;
@@ -943,7 +943,7 @@ const TwinCourses = () => {
         {/* Header (hidden when focusing on a single course) */}
         {!onlyShowCourseId && (
           <div className="mb-6">
-            <h1 className="text-xl font-bold mb-2">Twin Courses</h1>
+            <h1 className="text-xl font-bold mb-2">Courses</h1>
             <p className="text-sm text-gray-600">Choose from our curated course catalog</p>
           </div>
         )}
