@@ -492,7 +492,7 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                       {selectedCourseDetails.milestones.map((m:any) => (
                         <div key={m.id} className="p-2 rounded cursor-pointer text-[12px] bg-gradient-to-br from-logo-teal/5 to-logo-blue/5 border border-logo-teal/10" onClick={() => openMilestoneDialog({ id: m.id, title: m.topic, objective: m.objective ?? m.description ?? m.objectiveText, task: m.task })}>
-                          <div className="text-[12px] font-medium truncate">{m.topic}</div>
+                          <div className="text-[12px] font-medium break-words whitespace-normal">{m.topic}</div>
                           {m.objective ? <div className="text-[11px] text-gray-600">{m.objective}</div> : null}
                         </div>
                       ))}
