@@ -399,32 +399,6 @@ const Settings = () => {
         </Card>
 
 
-        {/* Training Program Controls */}
-        <Card className="bg-gradient-to-br from-white to-neural-blue/8 border-ai-accent/30 shadow-md">
-          <CardHeader>
-            <CardTitle className="text-xs">Training Program</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Button variant="outline" className="flex items-center gap-2">
-                Pause Training
-              </Button>
-              <Button
-                variant="outline"
-                className="flex items-center gap-2 text-orange-600"
-              >
-                Restart Program
-              </Button>
-            </div>
-            <div className="text-xs text-foreground/80">
-              <p className="text-xs">
-                <strong className="text-xs">Note:</strong> Pausing training will
-                stop daily task generation. Restarting will reset your Twin's
-                learning progress.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
 
         {/* Account Actions */}
         <Card className="bg-gradient-to-br from-white to-electric-teal/8 border-cyber-blue/30 shadow-md">
