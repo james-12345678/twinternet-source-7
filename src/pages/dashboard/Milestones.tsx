@@ -166,6 +166,9 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
     return null;
   };
 
+  // Local cache for milestone details and follow-ups to speed up subsequent opens
+  const milestoneFastCacheRef = useRef<Map<string, any>>(new Map());
+
   const openMilestoneDialog = (milestone: any) => {
     setDialogMilestone({ ...milestone });
     setDialogResponse("");
@@ -173,54 +176,83 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
 
     const id = String(milestone.id ?? milestone.milestoneId ?? milestone._id ?? '');
     if (!id) return;
+
+    const cache = milestoneFastCacheRef.current;
+
+    // If cached, apply immediately and return
+    try {
+      const cached = cache.get(id);
+      if (cached) {
+        setDialogMilestone((prev:any) => ({ ...(prev || {}), ...(cached || {}) }));
+        setLessons((prev:any) => prev.map((m:any) => (String(m.id) === String(id) ? { ...m, objective: m.objective || cached.objective, task: m.task || cached.task } : m)));
+        // still return early but kick off background refresh to update cache silently
+      }
+    } catch (e) {
+      // ignore cache errors
+    }
+
     (async () => {
       try {
-        const follow = await fetchLatestFollowUpForMilestone(id);
-        if (follow && follow.aiTask) {
-          setDialogMilestone((prev:any) => ({ ...(prev||{}), aiTask: follow.aiTask, task: follow.aiTask }));
-          // also update lessons list so UI cards reflect the new AI question
-          setLessons((prev) => prev.map((m) => (String(m.id) === String(id) ? { ...m, task: follow.aiTask } : m)));
-        }
-      } catch (e) { console.debug('openMilestoneDialog fetch follow-up failed', e); }
+        // Run follow-up and detail fetches in parallel for minimal latency
+        const followP = fetchLatestFollowUpForMilestone(id).catch((e) => { console.debug('follow fetch failed', e); return null; });
 
-      // If objective missing, try to fetch authoritative milestone details from API
-      try {
-        const hasObjective = Boolean(milestone?.objective || milestone?.description || milestone?.objectiveText || dialogMilestone?.objective || dialogMilestone?.description);
-        if (hasObjective) return;
-
-        const tryPaths = [
-          `api/biography-milestones/milestones/${encodeURIComponent(id)}`,
-          `api/biography-milestones/${encodeURIComponent(id)}`,
-          `api/milestones/${encodeURIComponent(id)}`,
-          `milestones/${encodeURIComponent(id)}`,
-        ];
-
-        for (const p of tryPaths) {
+        const detailP = (async () => {
           try {
-            const res = await apiFetch(p);
-            if (!res || !res.ok) continue;
-            let json: any = null;
-            try { json = await res.json().catch(() => null); } catch { json = null; }
-            if (!json) continue;
+            const tryPaths = [
+              `api/biography-milestones/milestones/${encodeURIComponent(id)}`,
+              `api/biography-milestones/${encodeURIComponent(id)}`,
+              `api/milestones/${encodeURIComponent(id)}`,
+              `milestones/${encodeURIComponent(id)}`,
+            ];
 
-            const candidate = Array.isArray(json) ? (json[0] || null) : (json.data ?? json.result ?? json.value ?? json);
-            const obj = Array.isArray(candidate) ? candidate[0] : candidate;
-            if (!obj) continue;
+            for (const p of tryPaths) {
+              try {
+                const res = await apiFetch(p);
+                if (!res || !res.ok) continue;
+                let json: any = null;
+                try { json = await res.json().catch(() => null); } catch { json = null; }
+                if (!json) continue;
 
-            const objective = obj.objective ?? obj.description ?? obj.objectiveText ?? obj.goal ?? null;
-            const task = obj.task ?? obj.seedTask ?? obj.question ?? obj.aiTask ?? null;
+                const candidate = Array.isArray(json) ? (json[0] || null) : (json.data ?? json.result ?? json.value ?? json);
+                const obj = Array.isArray(candidate) ? candidate[0] : candidate;
+                if (!obj) continue;
 
-            if (objective || task) {
-              setDialogMilestone((prev:any) => ({ ...(prev || {}), objective: prev?.objective || objective, description: prev?.description || obj.description, task: prev?.task || task }));
-              setLessons((prev:any) => prev.map((m:any) => (String(m.id) === String(id) ? { ...m, objective: m.objective || objective, task: m.task || task } : m)));
-              break;
+                const objective = obj.objective ?? obj.description ?? obj.objectiveText ?? obj.goal ?? null;
+                const task = obj.task ?? obj.seedTask ?? obj.question ?? obj.aiTask ?? null;
+                const description = obj.description ?? null;
+
+                if (objective || task) {
+                  return { objective, task, description };
+                }
+              } catch (e) {
+                // next candidate
+              }
             }
+            return null;
           } catch (e) {
-            // continue to next candidate
+            return null;
           }
+        })().catch(() => null);
+
+        const [follow, detail] = await Promise.all([followP, detailP]);
+
+        // Merge results (follow-up preferred for task, detail preferred for objective)
+        const updates: any = {};
+        if (follow && follow.aiTask) updates.task = follow.aiTask;
+        if (detail) {
+          if (detail.objective) updates.objective = detail.objective;
+          if (detail.task) updates.task = updates.task || detail.task;
+          if (detail.description) updates.description = detail.description;
         }
+
+        if (Object.keys(updates).length) {
+          setDialogMilestone((prev:any) => ({ ...(prev || {}), ...updates }));
+          setLessons((prev:any) => prev.map((m:any) => (String(m.id) === String(id) ? { ...m, objective: m.objective || updates.objective, task: m.task || updates.task } : m)));
+          try { cache.set(id, { ...(cache.get(id) || {}), ...updates }); } catch (e) { /* ignore */ }
+        }
+
       } catch (e) {
-        console.debug('fetch milestone detail failed', e);
+        console.debug('openMilestoneDialog parallel fetch failed', e);
       }
     })();
   };
