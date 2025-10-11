@@ -281,68 +281,86 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
     const toFetch = ids.filter((id) => !cache.has(id));
     if (!toFetch.length) return () => { mounted = false; };
 
-    const concurrency = 5;
-    let idx = 0;
-    const workers: Promise<void>[] = [];
+    // If offline, skip prefetch
+    if (typeof navigator !== 'undefined' && (navigator as any).onLine === false) {
+      return () => { mounted = false; };
+    }
 
-    const runNext = async () => {
-      while (true) {
-        const i = idx++;
-        if (i >= toFetch.length) return;
-        const id = toFetch[i];
-        try {
-          const [follow, detail] = await Promise.all([
-            fetchLatestFollowUpForMilestone(id).catch(() => null),
-            (async () => {
-              try {
-                const tryPaths = [
-                  `api/biography-milestones/milestones/${encodeURIComponent(id)}`,
-                  `api/biography-milestones/${encodeURIComponent(id)}`,
-                  `api/milestones/${encodeURIComponent(id)}`,
-                  `milestones/${encodeURIComponent(id)}`,
-                ];
-                for (const p of tryPaths) {
-                  try {
-                    const res = await apiFetch(p);
-                    if (!res || !res.ok) continue;
-                    let json: any = null;
-                    try { json = await res.json().catch(() => null); } catch { json = null; }
-                    if (!json) continue;
-                    const candidate = Array.isArray(json) ? (json[0] || null) : (json.data ?? json.result ?? json.value ?? json);
-                    const obj = Array.isArray(candidate) ? candidate[0] : candidate;
-                    if (!obj) continue;
-                    const objective = obj.objective ?? obj.description ?? obj.objectiveText ?? obj.goal ?? null;
-                    const task = obj.task ?? obj.seedTask ?? obj.question ?? obj.aiTask ?? null;
-                    const description = obj.description ?? null;
-                    if (objective || task) return { objective, task, description };
-                  } catch (e) { /* ignore candidate error */ }
-                }
-              } catch (e) { /* ignore */ }
-              return null;
-            })(),
-          ]);
+    // Small delay to avoid competing with immediate UI work (renders, user interactions)
+    const start = Date.now();
+    const startDelayMs = 300;
 
-          const updates: any = {};
-          if (follow && follow.aiTask) updates.task = follow.aiTask;
-          if (detail) {
-            if (detail.objective) updates.objective = detail.objective;
-            if (detail.task) updates.task = updates.task || detail.task;
-            if (detail.description) updates.description = detail.description;
+    const startPrefetch = async () => {
+      // postpone a bit to ensure instant UI updates are not delayed
+      await new Promise((r) => setTimeout(r, startDelayMs));
+
+      const concurrency = 2; // keep very small to avoid blocking the main thread/network
+      let idx = 0;
+      const workers: Promise<void>[] = [];
+
+      const runNext = async () => {
+        while (true) {
+          const i = idx++;
+          if (i >= toFetch.length) return;
+          const id = toFetch[i];
+          try {
+            const [follow, detail] = await Promise.all([
+              fetchLatestFollowUpForMilestone(id).catch(() => null),
+              (async () => {
+                try {
+                  const tryPaths = [
+                    `api/biography-milestones/milestones/${encodeURIComponent(id)}`,
+                    `api/biography-milestones/${encodeURIComponent(id)}`,
+                    `api/milestones/${encodeURIComponent(id)}`,
+                    `milestones/${encodeURIComponent(id)}`,
+                  ];
+                  for (const p of tryPaths) {
+                    try {
+                      const res = await apiFetch(p);
+                      if (!res || !res.ok) continue;
+                      let json: any = null;
+                      try { json = await res.json().catch(() => null); } catch { json = null; }
+                      if (!json) continue;
+                      const candidate = Array.isArray(json) ? (json[0] || null) : (json.data ?? json.result ?? json.value ?? json);
+                      const obj = Array.isArray(candidate) ? candidate[0] : candidate;
+                      if (!obj) continue;
+                      const objective = obj.objective ?? obj.description ?? obj.objectiveText ?? obj.goal ?? null;
+                      const task = obj.task ?? obj.seedTask ?? obj.question ?? obj.aiTask ?? null;
+                      const description = obj.description ?? null;
+                      if (objective || task) return { objective, task, description };
+                    } catch (e) { /* ignore candidate error */ }
+                  }
+                } catch (e) { /* ignore */ }
+                return null;
+              })(),
+            ]);
+
+            const updates: any = {};
+            if (follow && follow.aiTask) updates.task = follow.aiTask;
+            if (detail) {
+              if (detail.objective) updates.objective = detail.objective;
+              if (detail.task) updates.task = updates.task || detail.task;
+              if (detail.description) updates.description = detail.description;
+            }
+
+            if (Object.keys(updates).length) {
+              if (!mounted) return;
+              try { cache.set(id, { ...(cache.get(id) || {}), ...updates }); } catch (e) { /* ignore */ }
+              setLessons((prev:any) => prev.map((m:any) => (String(m.id) === String(id) ? { ...m, objective: m.objective || updates.objective, task: m.task || updates.task } : m)));
+            }
+          } catch (e) {
+            console.debug('prefetch failed for milestone', id, e);
           }
-
-          if (Object.keys(updates).length) {
-            if (!mounted) return;
-            try { cache.set(id, { ...(cache.get(id) || {}), ...updates }); } catch (e) { /* ignore */ }
-            setLessons((prev:any) => prev.map((m:any) => (String(m.id) === String(id) ? { ...m, objective: m.objective || updates.objective, task: m.task || updates.task } : m)));
-          }
-        } catch (e) {
-          console.debug('prefetch failed for milestone', id, e);
+          // gentle throttle between items
+          await new Promise((r) => setTimeout(r, 80));
         }
-      }
+      };
+
+      for (let i = 0; i < Math.min(concurrency, toFetch.length); i++) workers.push(runNext());
+      await Promise.allSettled(workers);
     };
 
-    for (let i = 0; i < Math.min(concurrency, toFetch.length); i++) workers.push(runNext());
-    Promise.allSettled(workers).finally(() => { /* done */ });
+    startPrefetch().catch(() => {});
 
     return () => { mounted = false; };
   }, [lessons]);
