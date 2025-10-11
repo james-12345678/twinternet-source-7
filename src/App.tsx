@@ -8,7 +8,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 
 // Lazy load dashboard components for faster initial load
 const MyTwin = lazy(() => import("./pages/dashboard/MyTwin"));
-const Volumes = lazy(() => import("./pages/dashboard/Volumes"));
+import Volumes from "./pages/dashboard/Volumes";
 import TwinCourses from "./pages/dashboard/TwinCourses";
 const CourseDetail = lazy(() => import("./pages/dashboard/CourseDetail"));
 const CourseContent = lazy(() => import("./pages/dashboard/CourseContent"));
