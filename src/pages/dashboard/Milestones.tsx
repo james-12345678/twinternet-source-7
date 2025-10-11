@@ -179,16 +179,32 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
 
     const cache = milestoneFastCacheRef.current;
 
-    // If cached, apply immediately and return
+    // Quick local resolution: lessons -> selectedCourseDetails.milestones -> cache
     try {
+      // 1) from lessons state
+      const fromLesson = (lessons || []).find((l:any) => String(l.id) === String(id));
+      if (fromLesson) {
+        setDialogMilestone((prev:any) => ({ ...(prev || {}), objective: prev?.objective || fromLesson.objective, task: prev?.task || fromLesson.task }));
+        // apply to lessons (no-op) and still continue to ensure cache refresh
+      }
+
+      // 2) from selectedCourseDetails if present
+      if (!fromLesson && selectedCourseDetails && Array.isArray(selectedCourseDetails.milestones)) {
+        const fromCourse = selectedCourseDetails.milestones.find((m:any) => String(m.id) === String(id));
+        if (fromCourse) {
+          setDialogMilestone((prev:any) => ({ ...(prev || {}), objective: prev?.objective || fromCourse.objective || fromCourse.description, task: prev?.task || fromCourse.task }));
+        }
+      }
+
+      // 3) from fast cache
       const cached = cache.get(id);
       if (cached) {
         setDialogMilestone((prev:any) => ({ ...(prev || {}), ...(cached || {}) }));
         setLessons((prev:any) => prev.map((m:any) => (String(m.id) === String(id) ? { ...m, objective: m.objective || cached.objective, task: m.task || cached.task } : m)));
-        // still return early but kick off background refresh to update cache silently
+        // still continue to do network refresh
       }
     } catch (e) {
-      // ignore cache errors
+      // ignore local errors
     }
 
     (async () => {
