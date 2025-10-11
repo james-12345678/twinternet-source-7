@@ -54,14 +54,15 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
             {...props}
           />
         ),
-        current: location.pathname === "/train-your-twin-app/milestones",
+        // active when path starts with the href
+        current: location.pathname.startsWith("/train-your-twin-app/milestones"),
         bgColor: "bg-electric-teal/5 hover:bg-electric-teal/10",
       },
       {
-        name: "Twin Courses",
+        name: "Courses",
         href: "/train-your-twin-app/courses",
         icon: GraduationCap,
-        current: location.pathname === "/train-your-twin-app/courses",
+        current: location.pathname.startsWith("/train-your-twin-app/courses"),
         locked: false,
         bgColor: "bg-logo-blue/5 hover:bg-logo-blue/10",
       },
@@ -69,21 +70,21 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         name: "Volumes",
         href: "/train-your-twin-app/volumes",
         icon: Archive,
-        current: location.pathname === "/train-your-twin-app/volumes",
+        current: location.pathname.startsWith("/train-your-twin-app/volumes"),
         bgColor: "bg-cyber-blue/5 hover:bg-cyber-blue/10",
       },
       {
         name: "Settings",
         href: "/train-your-twin-app/settings",
         icon: Settings,
-        current: location.pathname === "/train-your-twin-app/settings",
+        current: location.pathname.startsWith("/train-your-twin-app/settings"),
         bgColor: "bg-ai-accent/5 hover:bg-ai-accent/10",
       },
       {
         name: "Analytics",
         href: "/train-your-twin-app/analytics",
         icon: BarChart3,
-        current: location.pathname === "/train-your-twin-app/analytics",
+        current: location.pathname.startsWith("/train-your-twin-app/analytics"),
         bgColor: "bg-gradient-start/5 hover:bg-gradient-start/10",
       },
     ],
