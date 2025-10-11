@@ -71,7 +71,20 @@ const PersonalityCourseBlock = ({milestones, showApiMilestones, setLastApiRespon
             completed: Boolean(m.completed),
           };
         });
-        if (mapped.length) setLessons(mapped);
+        if (mapped.length) {
+          // Remove the standalone Personality Test seed card while keeping the Start Course button intact
+          const filtered = mapped.filter((m: any) => {
+            try {
+              const t = String(m.title || '').trim().toLowerCase();
+              const o = String(m.objective || '').trim().toLowerCase();
+              if (t === 'personality test' && (o.includes('take this short assessment') || o.includes('teach your twin') || o.includes('teach your twin about'))) {
+                return false;
+              }
+            } catch (e) {}
+            return true;
+          });
+          if (filtered.length) setLessons(filtered);
+        }
       }
       // Do not clear lessons while fetching — keep previous UI to avoid blink
     } catch (e) {
