@@ -45,7 +45,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   const navigationItems = useMemo(
     () => [
       {
-        name: "Know Your Personality",
+        name: "Capture Your Personality",
         href: "/train-your-twin-app/milestones",
         icon: (props: any) => (
           <img
