@@ -243,7 +243,7 @@ const MyTwin = () => {
 
         if (isUnclear) {
           // Server returned an unclear response. Show a single inline toast (2s), then fetch the latest AI task from the DB
-          try { showInlineToast("kindly give a clearer response"); } catch (e) { console.debug('showInlineToast error', e); }
+          try { showInlineToast("good effort! Can you add a little more detail?"); } catch (e) { console.debug('showInlineToast error', e); }
 
           // wait for the inline toast to disappear (mirrors Milestones flow)
           try { await new Promise((res) => setTimeout(res, 2000)); } catch (e) {}
