@@ -902,7 +902,7 @@ const TwinCourses = () => {
                   <div className="text-sm text-gray-700 mb-2 font-['Poppins']">{dialogMilestone?.task ?? dialogMilestone?.seedTask ?? dialogMilestone?.question ?? 'No seed task provided.'}</div>
                   <div className="relative">
                     {inlineToastVisible && (
-                      <InlineToast message="Kindly give a clearer response" blink />
+                      <InlineToast message="Great effort! Could you add more detail please?" blink />
                     )}
                     <textarea
                       value={dialogResponse}
