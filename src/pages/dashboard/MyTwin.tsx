@@ -214,6 +214,29 @@ const MyTwin = () => {
       try { sendMonitoringLog('user-inference-get-summaries', { userId: user?.id || null, usedMilestoneId, getStatus: getRes.status, getBody: getData || getText }); } catch(e){}
 
       if (!getRes.ok) {
+        // If GET fails but POST returned a valid body with summary/personality, use that to update UI
+        const postRespBody = postData?.body ?? postData;
+        const summaryStr = postRespBody?.summary ?? null;
+        const personalityStr = postRespBody?.personality ?? null;
+
+        if ((summaryStr && String(summaryStr).trim()) || (personalityStr && String(personalityStr).trim())) {
+          // parse summary into insights (split into sentences)
+          const insights = summaryStr
+            ? String(summaryStr).split(/\.(\s+)/).map(s => s.replace(/\s+/g,' ').trim()).filter(Boolean)
+            : twinPersonalityState.twinInsights;
+          const topics = personalityStr
+            ? String(personalityStr).split(',').map(s => s.trim()).filter(Boolean)
+            : twinPersonalityState.conversationTopics;
+
+          setTwinPersonalityState(prev => ({ ...prev, twinInsights: insights, conversationTopics: topics }));
+          try { toast({ title: 'Personality captured', description: 'Used inference response to update your profile.' }); } catch (e) {}
+
+          setLastDebug((prev:any) => ({ ...(prev||{}), get: { status: getRes.status, ok: getRes.ok, body: getData || getText, fallbackFromPost: true, postBody: postRespBody } }));
+          try { sendMonitoringLog('user-inference-get-summaries-fallback-post', { userId: user?.id || null, usedMilestoneId, getStatus: getRes.status, getBody: getData || getText, postBody: postRespBody }); } catch(e){}
+          setWhoLoading(false);
+          return;
+        }
+
         try { toast({ title: 'Failed to fetch summaries', description: getData?.message || getText || `HTTP ${getRes.status}` }); } catch (e) {}
         setWhoLoading(false);
         return;
