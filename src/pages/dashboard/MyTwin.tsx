@@ -67,7 +67,7 @@ const MyTwin = () => {
       inlineToastTimerRef.current = window.setTimeout(() => {
         try { setInlineToastVisible(false); } catch (e) {}
         inlineToastTimerRef.current = null;
-      }, 2000);
+      }, 4000);
     } catch (e) { console.debug('showInlineToast failed', e); }
   };
   const [shareMilestoneId, setShareMilestoneId] = useState<string | null>(null);
