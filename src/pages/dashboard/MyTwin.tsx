@@ -228,19 +228,109 @@ const MyTwin = () => {
       if (!postRes.ok) {
         const serverMsg = postData?.message || postText || `HTTP ${postRes.status}`;
         // Special-case common server message and guide the user to share something first
-        if (typeof serverMsg === 'string' && serverMsg.toLowerCase().includes('no answers found')) {
-          try { toast({ title: 'No inference available', description: 'No answers found for inference. Try sharing with your Twin or add some profile details.' }); } catch (e) {}
-          // open share textarea to prompt user
-          try {
-            const ta = document.querySelector('textarea[name="share_with_twin"]') as HTMLTextAreaElement | null;
-            if (ta) {
-              ta.focus();
-              ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-            setShowDebugPanel(true);
-          } catch (e) {}
+        if (typeof serverMsg === 'string' && (serverMsg.toLowerCase().includes('no answers found') || serverMsg.toLowerCase().includes('ai service returned no result') || serverMsg.toLowerCase().includes('no result'))) {
+          // Try to recover by looking up recent task answers for this milestone and retrying
+          try { setShowDebugPanel(true); } catch (e) {}
 
-          setLastDebug((prev:any) => ({ ...(prev||{}), postError: serverMsg }));
+          const tryPaths = [
+            'api/biography-milestones/task-answers',
+            'biography-milestones/task-answers',
+            'api/task-answers',
+            'task-answers',
+            'api/biography-milestones',
+            'biography-milestones'
+          ];
+
+          let foundAnswer: string | null = null;
+          for (const p of tryPaths) {
+            try {
+              // attempt with query param first
+              const candidates = [
+                `${p}?biographyMilestoneId=${encodeURIComponent(String(usedMilestoneId))}`,
+                `${p}?milestoneId=${encodeURIComponent(String(usedMilestoneId))}`,
+                `${p}?id=${encodeURIComponent(String(usedMilestoneId))}`,
+                p
+              ];
+              for (const cand of candidates) {
+                try {
+                  const r = await apiFetch(cand);
+                  if (!r || !r.ok) continue;
+                  let txt = '';
+                  try { txt = await r.text(); } catch (e) { txt = ''; }
+                  let json: any = null;
+                  try { json = txt ? JSON.parse(txt) : null; } catch { json = txt; }
+
+                  let arr: any[] = [];
+                  if (Array.isArray(json)) arr = json;
+                  else if (Array.isArray(json?.items)) arr = json.items;
+                  else if (Array.isArray(json?.data)) arr = json.data;
+                  else if (Array.isArray(json?.taskAnswers)) arr = json.taskAnswers;
+
+                  if (!arr || arr.length === 0) continue;
+
+                  // prefer items linked to our milestone id
+                  const candidatesArr = arr.filter(a => {
+                    const mid = String(a?.biographyMilestoneId ?? a?.milestoneId ?? a?.milestone ?? a?.id ?? a?.taskAnswerId ?? '');
+                    return mid && String(mid) === String(usedMilestoneId);
+                  }).concat(arr);
+
+                  for (const ans of candidatesArr) {
+                    const text = String(ans?.answer ?? ans?.Answer ?? ans?.text ?? ans?.response ?? '').trim();
+                    if (text && text.length > 5) { foundAnswer = text; break; }
+                  }
+
+                  if (foundAnswer) break;
+                } catch (e) { continue; }
+              }
+              if (foundAnswer) break;
+            } catch (e) { continue; }
+          }
+
+          if (foundAnswer) {
+            // retry POST with found summary
+            try {
+              const retryPayload = {
+                scope: "",
+                biographyMilestoneId: usedMilestoneId,
+                summary: String(foundAnswer),
+                personality: ""
+              };
+              setLastDebug((prev:any) => ({ ...(prev||{}), retryWithAnswer: String(foundAnswer).slice(0,200) }));
+              const retryRes = await apiFetch('api/user-inferences', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(retryPayload),
+              });
+              let retryText = '';
+              try { retryText = await retryRes.text(); } catch (e) { retryText = ''; }
+              let retryData: any = null;
+              try { retryData = retryText ? JSON.parse(retryText) : null; } catch { retryData = retryText; }
+
+              setLastDebug((prev:any) => ({ ...(prev||{}), retryPost: { status: retryRes.status, ok: retryRes.ok, body: retryData || retryText } }));
+              try { sendMonitoringLog('user-inference-post-retry', { userId: user?.id || null, usedMilestoneId, retryStatus: retryRes.status, retryBody: retryData || retryText }); } catch(e){}
+
+              if (!retryRes.ok) {
+                try { toast({ title: 'AI inference retry failed', description: retryData?.message || retryText || `HTTP ${retryRes.status}` }); } catch (e) {}
+                setWhoLoading(false);
+                return;
+              }
+
+              // proceed to GET as normal by allowing outer flow to continue
+            } catch (e) {
+              try { toast({ title: 'AI retry failed', description: 'An error occurred while retrying inference.' }); } catch (er) {}
+              setLastDebug((prev:any) => ({ ...(prev||{}), retryError: String(e) }));
+              setWhoLoading(false);
+              return;
+            }
+          } else {
+            try { toast({ title: 'No existing answers', description: 'Could not find any prior answers to use for inference. Please share with your Twin.' }); } catch (e) {}
+            try {
+              const ta = document.querySelector('textarea[name="share_with_twin"]') as HTMLTextAreaElement | null;
+              if (ta) { ta.focus(); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+            } catch (e) {}
+            setLastDebug((prev:any) => ({ ...(prev||{}), postError: serverMsg, recoverable: false }));
+          }
+
         } else {
           try { toast({ title: 'Failed to POST user-inferences', description: serverMsg }); } catch (e) {}
         }
