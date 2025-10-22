@@ -560,19 +560,19 @@ const MyTwin = () => {
             variant="outline"
             size="sm"
             className="text-sm px-3 py-1.5"
-            onClick={async () => {
-              // call POST then GET and store debug info
-            }}
+            onClick={handleWhoYouAre}
+            disabled={whoLoading}
           >
-            who you are
+            {whoLoading ? 'Processing...' : 'who you are'}
           </Button>
 
           <Button
             variant="ghost"
             size="sm"
             className="text-sm px-2 py-1"
+            onClick={() => setShowDebugPanel(prev => !prev)}
           >
-            Debug
+            {showDebugPanel ? 'Hide Debug' : 'Debug'}
           </Button>
         </div>
 
