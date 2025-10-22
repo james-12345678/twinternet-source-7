@@ -129,6 +129,71 @@ const MyTwin = () => {
     return null;
   };
 
+  // Who you are action and debug
+  const handleWhoYouAre = async () => {
+    if (!user || !user.id) {
+      try { toast({ title: 'No user id available for API calls.' }); } catch (e) {}
+      setLastDebug({ error: 'no_user_id' });
+      return;
+    }
+
+    setWhoLoading(true);
+    setLastDebug({ step: 'started' });
+
+    try {
+      const payload = {
+        userId: user.id,
+        scope: 'personality_capture',
+        biographyMilestoneId: 0,
+        summary: (twinPersonality.twinInsights || []).join(' '),
+        personality: twinPersonality.mood || ''
+      };
+
+      const postRes = await apiFetch('api/user-inferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      let postText = '';
+      try { postText = await postRes.text(); } catch (e) { postText = ''; }
+      let postData: any = null;
+      try { postData = postText ? JSON.parse(postText) : null; } catch { postData = postText; }
+
+      setLastDebug((prev:any) => ({ ...(prev||{}), post: { status: postRes.status, ok: postRes.ok, body: postData || postText } }));
+
+      if (!postRes.ok) {
+        try { toast({ title: 'Failed to POST user-inferences', description: postData?.message || postText || `HTTP ${postRes.status}` }); } catch (e) {}
+        setWhoLoading(false);
+        return;
+      }
+
+      const getRes = await apiFetch(`api/user-inferences/${user.id}/summaries`);
+      let getText = '';
+      try { getText = await getRes.text(); } catch (e) { getText = ''; }
+      let getData: any = null;
+      try { getData = getText ? JSON.parse(getText) : null; } catch { getData = getText; }
+
+      setLastDebug((prev:any) => ({ ...(prev||{}), get: { status: getRes.status, ok: getRes.ok, body: getData || getText } }));
+
+      if (!getRes.ok) {
+        try { toast({ title: 'Failed to fetch summaries', description: getData?.message || getText || `HTTP ${getRes.status}` }); } catch (e) {}
+        setWhoLoading(false);
+        return;
+      }
+
+      try { toast({ title: 'Personality captured', description: 'Fetched summaries successfully.' }); } catch (e) {}
+
+    } catch (err) {
+      console.error('whoYouAre error', err);
+      setLastDebug((prev:any) => ({ ...(prev||{}), error: String(err) }));
+      try { toast({ title: 'Network error while performing who-you-are action.' }); } catch (e) {}
+    } finally {
+      setWhoLoading(false);
+    }
+  };
+
+  const handleToggleDebug = () => { setShowDebugPanel(prev => !prev); };
 
   const handleSendMessage = () => {
     if (!inputText.trim()) return;
