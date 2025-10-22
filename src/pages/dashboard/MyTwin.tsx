@@ -246,7 +246,7 @@ const MyTwin = () => {
           try { showInlineToast("good effort! Can you add a little more detail?"); } catch (e) { console.debug('showInlineToast error', e); }
 
           // wait for the inline toast to disappear (mirrors Milestones flow)
-          try { await new Promise((res) => setTimeout(res, 2000)); } catch (e) {}
+          try { await new Promise((res) => setTimeout(res, 4000)); } catch (e) {}
 
           // Milestones-style fallback: prefer the follow-up that was visible before submit (answeredFollowUp), then lastFollowUp, then prevFollowUpRef, then DB fetch
           try {
