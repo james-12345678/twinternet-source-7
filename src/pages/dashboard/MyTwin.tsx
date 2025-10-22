@@ -130,6 +130,52 @@ const MyTwin = () => {
     return null;
   };
 
+  // Fetch existing personality summaries on mount and populate UI
+  useEffect(() => {
+    (async () => {
+      try {
+        if (!user || !user.id) return;
+        const path = 'api/user-inferences/' + encodeURIComponent(user.id) + '/summaries';
+        const res = await apiFetch(path);
+        if (!res || !res.ok) return;
+        let text = '';
+        try { text = await res.text(); } catch (e) { text = ''; }
+        let data: any = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+
+        const arr = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.data) ? data.data : []));
+        if (!arr || arr.length === 0) return;
+
+        // Pick the most recent summary if createdDate exists, otherwise first
+        const sorted = arr.slice().sort((a: any, b: any) => {
+          const da = new Date(a?.createdDate || a?.createdAt || 0).getTime();
+          const db = new Date(b?.createdDate || b?.createdAt || 0).getTime();
+          return db - da;
+        });
+        const item = sorted[0];
+        const summaryStr = item?.summary ?? item?.Summary ?? item?.text ?? null;
+        const personalityStr = item?.personality ?? item?.Personality ?? item?.tags ?? null;
+
+        if (summaryStr || personalityStr) {
+          const insights = summaryStr ? String(summaryStr).split(/\.\s+/).map((s: string) => s.trim()).filter(Boolean) : undefined;
+          const topics = personalityStr ? String(personalityStr).split(/,\s*/).map((s: string) => s.trim()).filter(Boolean) : undefined;
+
+          setTwinPersonalityState((prev: any) => ({
+            ...prev,
+            ...(insights ? { twinInsights: insights } : {}),
+            ...(topics ? { conversationTopics: topics } : {}),
+            mood: personalityStr ? (String(personalityStr).split(',')[0]?.trim() || prev.mood) : prev.mood,
+          }));
+
+          setLastDebug((prev:any) => ({ ...(prev||{}), initialFetch: { status: res.status, item } }));
+          try { sendMonitoringLog('user-inference-initial-fetch', { userId: user?.id || null, summariesCount: arr.length, used: item }); } catch(e){}
+        }
+      } catch (err) {
+        console.debug('initial summaries fetch failed', err);
+      }
+    })();
+  }, [user?.id]);
+
   // Who you are action and debug
   const handleWhoYouAre = async () => {
     if (!user || !user.id) {
