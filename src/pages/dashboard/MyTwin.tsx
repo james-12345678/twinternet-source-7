@@ -142,7 +142,6 @@ const MyTwin = () => {
 
     try {
       const payload = {
-        userId: user.id,
         scope: null,
         biographyMilestoneId: 0,
         summary: (twinPersonality.twinInsights || []).join(' '),
