@@ -1117,7 +1117,7 @@ const finalArr = (courseFiltered.length ? courseFiltered : arr).filter((it:any) 
       try { setResponseText(''); } catch(e) { console.debug('clear response failed', e); }
 
       if (isUnclear) {
-        try { toast({ title: 'Kindly give a clearer response', blink: true, duration: 3000 }); } catch(e) { console.debug('toast', e); }
+        try { toast({ title: 'Good effort! Can you add a little more detail?', blink: true, duration: 3000 }); } catch(e) { console.debug('toast', e); }
         // AI generation unclear — do not overwrite the existing milestone task. Keep current task as-is.
         setLoading(false);
         return;
