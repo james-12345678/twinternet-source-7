@@ -230,7 +230,7 @@ const MyTwin = () => {
         // Special-case common server message and guide the user to share something first
         if (typeof serverMsg === 'string' && (serverMsg.toLowerCase().includes('no answers found') || serverMsg.toLowerCase().includes('ai service returned no result') || serverMsg.toLowerCase().includes('no result'))) {
           // Try to recover by looking up recent task answers for this milestone and retrying
-          try { setShowDebugPanel(true); } catch (e) {}
+          try { /* debug panel removed */ } catch (e) {}
 
           const tryPaths = [
             'api/biography-milestones/task-answers',
