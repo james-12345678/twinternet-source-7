@@ -762,14 +762,6 @@ const MyTwin = () => {
             {whoLoading ? 'Processing...' : 'who you are'}
           </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-sm px-2 py-1"
-            onClick={() => setShowDebugPanel(prev => !prev)}
-          >
-            {showDebugPanel ? 'Hide Debug' : 'Debug'}
-          </Button>
         </div>
 
       </div>
