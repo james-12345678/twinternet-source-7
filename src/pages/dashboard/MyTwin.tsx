@@ -52,7 +52,7 @@ const MyTwin = () => {
 
   const [sharingLoading, setSharingLoading] = useState(false);
   const [inlineToastVisible, setInlineToastVisible] = useState(false);
-  const [inlineToastMessage, setInlineToastMessage] = useState<string>("kindly give a clearer response");
+  const [inlineToastMessage, setInlineToastMessage] = useState<string>("good effort! Can you add a little more detail?");
   const inlineToastTimerRef = useRef<number | null>(null);
   const showInlineToast = (msg: string) => {
     try {
