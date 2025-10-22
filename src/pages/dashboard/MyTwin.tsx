@@ -71,6 +71,9 @@ const MyTwin = () => {
     } catch (e) { console.debug('showInlineToast failed', e); }
   };
   const [shareMilestoneId, setShareMilestoneId] = useState<string | null>(null);
+  const [whoLoading, setWhoLoading] = useState(false);
+  const [lastDebug, setLastDebug] = useState<any | null>(null);
+  const [showDebugPanel, setShowDebugPanel] = useState(false);
   const problematicQuestions = [
     "how can your writing sound unmistakably yours?",
     "why does your story belong in this genre?",
