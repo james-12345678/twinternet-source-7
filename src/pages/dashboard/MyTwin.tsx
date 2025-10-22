@@ -151,28 +151,16 @@ const MyTwin = () => {
       // expose used milestone id in debug
       setLastDebug((prev:any) => ({ ...(prev||{}), usedMilestoneId }));
 
-      const summary = String((twinPersonality.twinInsights || []).join(' ')).trim();
-
-      // Validate summary — do not call inference API with empty or very short summaries
-      if (!summary || summary.length < 20) {
-        const msg = 'Not enough profile data to generate an inference. Share a few details with your Twin and try again.';
-        try { toast({ title: 'Insufficient data', description: msg }); } catch (e) {}
-        // focus share textarea for quick action
-        try {
-          const ta = document.querySelector('textarea[name="share_with_twin"]') as HTMLTextAreaElement | null;
-          if (ta) { ta.focus(); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-        } catch (e) {}
-        setLastDebug((prev:any) => ({ ...(prev||{}), usedMilestoneId, validation: { ok: false, message: msg, summaryLength: summary.length } }));
-        setWhoLoading(false);
-        return;
-      }
-
+      // Send empty strings for scope, summary and personality as requested
       const payload = {
-        scope: null,
+        scope: "",
         biographyMilestoneId: usedMilestoneId,
-        summary,
-        personality: null
+        summary: "",
+        personality: ""
       };
+
+      // expose payload in debug data
+      setLastDebug((prev:any) => ({ ...(prev||{}), usedMilestoneId, payload }));
 
       const postRes = await apiFetch('api/user-inferences', {
         method: 'POST',
