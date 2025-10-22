@@ -378,6 +378,27 @@ const MyTwin = () => {
         return;
       }
 
+      // GET succeeded - pick latest summary and update UI
+      try {
+        const arr = Array.isArray(getData) ? getData : (Array.isArray(getData?.items) ? getData.items : (Array.isArray(getData?.data) ? getData.data : []));
+        if (arr && arr.length) {
+          const sorted = arr.slice().sort((a: any, b: any) => {
+            const da = new Date(a?.createdDate || a?.createdAt || 0).getTime();
+            const db = new Date(b?.createdDate || b?.createdAt || 0).getTime();
+            return db - da;
+          });
+          const item = sorted[0];
+          const summaryStr = item?.summary ?? item?.Summary ?? item?.text ?? null;
+          const personalityStr = item?.personality ?? item?.Personality ?? item?.tags ?? null;
+
+          if (summaryStr || personalityStr) {
+            const insights = summaryStr ? String(summaryStr).split(/\.\s+/).map((s: string) => s.trim()).filter(Boolean) : twinPersonalityState.twinInsights;
+            const topics = personalityStr ? String(personalityStr).split(/,\s*/).map((s: string) => s.trim()).filter(Boolean) : twinPersonalityState.conversationTopics;
+            setTwinPersonalityState(prev => ({ ...prev, twinInsights: insights, conversationTopics: topics, mood: personalityStr ? (String(personalityStr).split(',')[0]?.trim() || prev.mood) : prev.mood }));
+          }
+        }
+      } catch (e) { console.debug('apply get summaries to UI failed', e); }
+
       try { toast({ title: 'Personality captured', description: 'Fetched summaries successfully.' }); } catch (e) {}
 
     } catch (err) {
