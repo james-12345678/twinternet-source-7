@@ -173,9 +173,6 @@ const Index = () => {
                 <p className="text-sm text-muted-foreground text-center max-w-md px-4 sm:px-0 mx-auto">
                   Join thousands who've already secured their competitive edge with personalized AI
                 </p>
-                <div className="mt-4">
-                  <img src="https://cdn.builder.io/api/v1/image/assets%2F8dc241a8cb9e450bbb3b3f003195e3d8%2F2a5c89541ce54287874cab8a6682582d?format=webp&width=800" alt="Book a demo" className="w-20 sm:w-28 md:w-36 max-w-full mx-auto rounded-md border-2 border-white block object-contain h-auto" />
-                </div>
               </div>
             </div>
           </div>
