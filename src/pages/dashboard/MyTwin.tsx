@@ -486,6 +486,13 @@ const MyTwin = () => {
           </div>
         </div>
 
+        {/* Right aligned action button */}
+        <div className="flex items-center sm:ml-4">
+          <Button variant="outline" size="sm" className="text-sm px-3 py-1.5">
+            who you are
+          </Button>
+        </div>
+
       </div>
 
       {/* What I Know About You & Topics Sections */}
