@@ -487,9 +487,24 @@ const MyTwin = () => {
         </div>
 
         {/* Right aligned action button */}
-        <div className="flex items-center sm:ml-4">
-          <Button variant="outline" size="sm" className="text-sm px-3 py-1.5">
+        <div className="flex items-center sm:ml-4 space-x-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-sm px-3 py-1.5"
+            onClick={async () => {
+              // call POST then GET and store debug info
+            }}
+          >
             who you are
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-sm px-2 py-1"
+          >
+            Debug
           </Button>
         </div>
 
