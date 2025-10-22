@@ -62,7 +62,7 @@ const UnifiedAuth = () => {
       let success = false;
       
       if (activeTab === "login") {
-        success = await login(formData.email, formData.password);
+        success = await login(formData.email, formData.password, formData.name);
       } else {
         // Signup
         if (formData.password !== formData.confirmPassword) {
@@ -145,7 +145,7 @@ const UnifiedAuth = () => {
       // Simulate fingerprint scanning
       await new Promise(resolve => setTimeout(resolve, 2000));
 
-      const success = await login(formData.email, "biometric_auth");
+      const success = await login(formData.email, "biometric_auth", formData.name);
       if (success) {
         navigate("/train-your-twin-app");
       }
