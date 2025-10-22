@@ -176,6 +176,9 @@ const MyTwin = () => {
 
       setLastDebug((prev:any) => ({ ...(prev||{}), usedMilestoneId, post: { status: postRes.status, ok: postRes.ok, body: postData || postText } }));
 
+      // send full post response to monitoring (if configured)
+      try { sendMonitoringLog('user-inference-post', { userId: user?.id || null, usedMilestoneId, postStatus: postRes.status, postBody: postData || postText }); } catch(e){}
+
       if (!postRes.ok) {
         const serverMsg = postData?.message || postText || `HTTP ${postRes.status}`;
         // Special-case common server message and guide the user to share something first
