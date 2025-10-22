@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import React, { useState, useEffect, useRef } from "react";
 import { apiFetch } from "@/lib/api";
+import { sendMonitoringLog } from "@/lib/monitor";
 import { toast } from "@/hooks/use-toast";
 import {
   User,
