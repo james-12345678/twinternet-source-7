@@ -143,10 +143,10 @@ const MyTwin = () => {
     try {
       const payload = {
         userId: user.id,
-        scope: 'personality_capture',
+        scope: null,
         biographyMilestoneId: 0,
         summary: (twinPersonality.twinInsights || []).join(' '),
-        personality: twinPersonality.mood || ''
+        personality: null
       };
 
       const postRes = await apiFetch('api/user-inferences', {
