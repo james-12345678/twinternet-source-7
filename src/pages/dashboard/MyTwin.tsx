@@ -582,10 +582,10 @@ const MyTwin = () => {
             </h1>
             <div className="flex items-center gap-1.5 mt-0.5">
               <Badge className="bg-green-100 text-green-800 text-[10px] sm:text-xs px-1.5 py-0.5">
-                {twinPersonality.lastActive}
+                {twinPersonalityState.lastActive}
               </Badge>
               <span className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-300">
-                Mood: {twinPersonality.mood}
+                Mood: {twinPersonalityState.mood}
               </span>
             </div>
           </div>
@@ -641,7 +641,7 @@ const MyTwin = () => {
               </div>
             </div>
             <div className="space-y-2">
-              {twinPersonality.twinInsights.map((insight, index) => (
+              {twinPersonalityState.twinInsights.map((insight, index) => (
                 <div
                   key={index}
                   className="p-2 rounded bg-gradient-to-r from-logo-teal/5 to-logo-blue/5 border-l-2 border-logo-teal"
@@ -666,7 +666,7 @@ const MyTwin = () => {
               </div>
             </div>
             <div className="space-y-2">
-              {twinPersonality.conversationTopics.map((topic, index) => (
+              {twinPersonalityState.conversationTopics.map((topic, index) => (
                 <div
                   key={index}
                   className="p-2 rounded bg-gradient-to-r from-logo-teal/5 to-logo-blue/5 border-l-2 border-logo-teal"
