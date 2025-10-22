@@ -203,7 +203,7 @@ const TwinCourses = () => {
           const isUnclear = !normalized || ((aiText.length < 10) && (ansText.length < 20)) || lowerAi.includes('follow_up_task') || lowerAi.includes('generate_task_follow_up') || lowerAi.includes('generate_follow_up');
 
           if (isUnclear) {
-            try { setInlineToastVisible(true); setTimeout(() => setInlineToastVisible(false), 2000); } catch (e) { console.debug('inline toast failed', e); }
+            try { setInlineToastVisible(true); setTimeout(() => setInlineToastVisible(false), 3000); } catch (e) { console.debug('inline toast failed', e); }
             // restore original task and mark not completed
             try { setDialogMilestone((prev) => (prev ? { ...prev, task: originalTask, completed: false } : prev)); } catch(e){}
             try { setSelectedCourse((prev) => prev && dialogMilestone ? { ...prev, milestones: (prev.milestones || []).map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, task: originalTask, completed: false } : m)) } : prev); } catch(e){}
