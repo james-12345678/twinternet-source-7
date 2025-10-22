@@ -185,6 +185,7 @@ const MyTwin = () => {
     }
 
     setWhoLoading(true);
+    const whoStartedAt = Date.now();
     setLastDebug({ step: 'started' });
 
     try {
@@ -406,6 +407,16 @@ const MyTwin = () => {
       setLastDebug((prev:any) => ({ ...(prev||{}), error: String(err) }));
       try { toast({ title: 'Network error while performing who-you-are action.' }); } catch (e) {}
     } finally {
+      try {
+        const minLoadingMs = 600;
+        const elapsed = typeof whoStartedAt === 'number' ? (Date.now() - whoStartedAt) : 0;
+        const remaining = minLoadingMs - elapsed;
+        if (remaining > 0) {
+          await new Promise((res) => setTimeout(res, remaining));
+        }
+      } catch (e) {
+        /* ignore timing errors */
+      }
       setWhoLoading(false);
     }
   };
