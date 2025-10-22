@@ -163,7 +163,24 @@ const MyTwin = () => {
       setLastDebug((prev:any) => ({ ...(prev||{}), post: { status: postRes.status, ok: postRes.ok, body: postData || postText } }));
 
       if (!postRes.ok) {
-        try { toast({ title: 'Failed to POST user-inferences', description: postData?.message || postText || `HTTP ${postRes.status}` }); } catch (e) {}
+        const serverMsg = postData?.message || postText || `HTTP ${postRes.status}`;
+        // Special-case common server message and guide the user to share something first
+        if (typeof serverMsg === 'string' && serverMsg.toLowerCase().includes('no answers found')) {
+          try { toast({ title: 'No inference available', description: 'No answers found for inference. Try sharing with your Twin or add some profile details.' }); } catch (e) {}
+          // open share textarea to prompt user
+          try {
+            const ta = document.querySelector('textarea[name="share_with_twin"]') as HTMLTextAreaElement | null;
+            if (ta) {
+              ta.focus();
+              ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            setShowDebugPanel(true);
+          } catch (e) {}
+
+          setLastDebug((prev:any) => ({ ...(prev||{}), postError: serverMsg }));
+        } else {
+          try { toast({ title: 'Failed to POST user-inferences', description: serverMsg }); } catch (e) {}
+        }
         setWhoLoading(false);
         return;
       }
