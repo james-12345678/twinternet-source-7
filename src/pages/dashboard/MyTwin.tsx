@@ -210,6 +210,9 @@ const MyTwin = () => {
 
       setLastDebug((prev:any) => ({ ...(prev||{}), get: { status: getRes.status, ok: getRes.ok, body: getData || getText } }));
 
+      // send full get response to monitoring (if configured)
+      try { sendMonitoringLog('user-inference-get-summaries', { userId: user?.id || null, usedMilestoneId, getStatus: getRes.status, getBody: getData || getText }); } catch(e){}
+
       if (!getRes.ok) {
         try { toast({ title: 'Failed to fetch summaries', description: getData?.message || getText || `HTTP ${getRes.status}` }); } catch (e) {}
         setWhoLoading(false);
