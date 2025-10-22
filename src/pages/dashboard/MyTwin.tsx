@@ -496,7 +496,7 @@ const MyTwin = () => {
               <div className="flex items-center gap-2 mb-2">
                 <User className="h-3 w-3 sm:h-4 sm:w-4 animate-pulse text-logo-teal" />
                 <h3 className="bg-gradient-to-r from-logo-teal via-electric-teal to-logo-blue bg-clip-text text-transparent animate-pulse font-bold text-xs sm:text-sm">
-                  ✨ What I Know About You ✨
+                  ✨ Your personality ✨
                 </h3>
               </div>
             </div>
