@@ -780,20 +780,17 @@ const MyTwin = () => {
               </span>
             </div>
           </div>
-        </div>
 
-        {/* Right aligned action button */}
-        <div className="flex items-center sm:ml-4 space-x-2">
+          {/* Move who-you-are button closer to avatar */}
           <Button
             variant="outline"
             size="sm"
-            className="text-sm px-3 py-1.5"
+            className="text-sm px-3 py-1.5 ml-2"
             onClick={handleWhoYouAre}
             disabled={whoLoading}
           >
             {whoLoading ? 'Processing...' : 'who you are'}
           </Button>
-
         </div>
 
       </div>
