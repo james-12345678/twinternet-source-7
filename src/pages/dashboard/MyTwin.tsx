@@ -141,9 +141,19 @@ const MyTwin = () => {
     setLastDebug({ step: 'started' });
 
     try {
+      // determine which milestone ID to use (prefer explicit shareMilestoneId, else try to resolve)
+      let biographyMilestoneId: string | null = shareMilestoneId ?? null;
+      if (!biographyMilestoneId) {
+        try { biographyMilestoneId = await resolveShareMilestoneId(); } catch (e) { biographyMilestoneId = null; }
+      }
+      const usedMilestoneId = biographyMilestoneId ?? 0;
+
+      // expose used milestone id in debug
+      setLastDebug((prev:any) => ({ ...(prev||{}), usedMilestoneId }));
+
       const payload = {
         scope: null,
-        biographyMilestoneId: 0,
+        biographyMilestoneId: usedMilestoneId,
         summary: (twinPersonality.twinInsights || []).join(' '),
         personality: null
       };
@@ -159,7 +169,7 @@ const MyTwin = () => {
       let postData: any = null;
       try { postData = postText ? JSON.parse(postText) : null; } catch { postData = postText; }
 
-      setLastDebug((prev:any) => ({ ...(prev||{}), post: { status: postRes.status, ok: postRes.ok, body: postData || postText } }));
+      setLastDebug((prev:any) => ({ ...(prev||{}), usedMilestoneId, post: { status: postRes.status, ok: postRes.ok, body: postData || postText } }));
 
       if (!postRes.ok) {
         const serverMsg = postData?.message || postText || `HTTP ${postRes.status}`;
