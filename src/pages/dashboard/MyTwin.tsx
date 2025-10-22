@@ -766,18 +766,6 @@ const MyTwin = () => {
 
       </div>
 
-      {/* Debug panel */}
-      {showDebugPanel && (
-        <Card className="mb-3">
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold">Who you are — debug</h4>
-              <Button variant="ghost" size="sm" onClick={() => setShowDebugPanel(false)}>Close</Button>
-            </div>
-            <pre className="text-xs mt-2 overflow-auto max-h-48 bg-gray-50 p-2 rounded text-gray-800">{JSON.stringify(lastDebug, null, 2)}</pre>
-          </CardContent>
-        </Card>
-      )}
 
       {/* What I Know About You & Topics Sections */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
