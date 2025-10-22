@@ -27,7 +27,7 @@ const MyTwin = () => {
   const skipSeedNextRef = useRef<boolean>(false);
   const initialFetchRef = useRef<boolean>(true);
 
-  const twinPersonality = {
+  const [twinPersonalityState, setTwinPersonalityState] = useState({
     mood: "Energetic",
     learningFocus: "Creative Problem Solving",
     lastActive: "Active now",
@@ -43,7 +43,7 @@ const MyTwin = () => {
       "Innovation excites you the most",
       "You thrive on learning new technologies",
     ],
-  };
+  });
 
   const sharingOptions = [
     { icon: Camera, label: "Photo", color: "text-electric-teal" },
