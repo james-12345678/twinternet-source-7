@@ -150,6 +150,53 @@ const sanitizeMessage = (msg: string | null | undefined, raw?: any): string | nu
 };
 
 // Expose helpers to clear or inspect milestone detail cache from other pages (safe no-op in SSR)
+
+// small delay helper
+const _delay = (ms:number) => new Promise((res)=>setTimeout(res, ms));
+
+// Poll the backend for the latest follow-up task for a given milestone id. Retries with exponential backoff.
+const pollForLatestFollowUp = async (biographyMilestoneId: any | null, dialogMilestoneId?: any, attempts = 6, baseDelay = 300) => {
+  const tryPaths = ['api/biography-milestones/task-answers','biography-milestones/task-answers','api/task-answers','task-answers','api/biography-milestones','biography-milestones'];
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    for (const p of tryPaths) {
+      try {
+        const r = await apiFetch(p);
+        if (!r || !r.ok) continue;
+        const txt = await r.text().catch(()=>'');
+        let json: any = null;
+        try { json = txt ? JSON.parse(txt) : null; } catch { json = txt; }
+        const arr = Array.isArray(json) ? json : (Array.isArray(json?.taskAnswers) ? json.taskAnswers : (Array.isArray(json?.items) ? json.items : (Array.isArray(json?.data) ? json.data : [])));
+        if (!arr || !arr.length) continue;
+
+        // find a suitable record: prefer unanswered aiTask entries or explicit no-follow tokens
+        for (const item of arr) {
+          try {
+            const txtTask = String(item?.aiTask ?? item?.task ?? item?.prompt ?? item?.question ?? '').trim();
+            if (!txtTask) continue;
+            const ans = String(item?.answer ?? item?.Answer ?? '').trim();
+            // If answered, only accept if it explicitly indicates no follow-up
+            if (ans && ans.length > 0) {
+              const lower = txtTask.toLowerCase();
+              const explicitNoFollow = lower.includes('no follow') || lower.includes('no follow-up') || lower.includes('no next task') || lower.includes('follow_up_task') || lower.includes('generate_task_follow_up');
+              if (!explicitNoFollow) continue;
+            }
+            if (dialogMilestoneId || biographyMilestoneId) {
+              const mids = [item?.biographyMilestoneId, item?.milestoneId, item?.id, item?.taskAnswerId];
+              const matches = mids.some(m => m != null && String(m) === String(dialogMilestoneId ?? biographyMilestoneId));
+              if (!matches) continue;
+            }
+            return item;
+          } catch (e) { continue; }
+        }
+      } catch (e) {
+        continue;
+      }
+    }
+    // exponential backoff
+    try { await _delay(baseDelay * Math.pow(2, attempt)); } catch (e) { /* ignore */ }
+  }
+  return null;
+};
 try {
   (window as any).__clearMilestoneCache = (id?: string) => {
     try {
