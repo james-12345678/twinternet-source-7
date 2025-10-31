@@ -323,38 +323,7 @@ const TwinCourses = () => {
               // background DB fetch to replace message when latest AI question is available
               (async () => {
                 try {
-                  const tryPaths = ['api/biography-milestones/task-answers','biography-milestones/task-answers','api/task-answers','task-answers','api/biography-milestones','biography-milestones'];
-                  let found = null;
-                  for (const p of tryPaths) {
-                    try {
-                      const r = await apiFetch(p);
-                      if (!r || !r.ok) continue;
-                      const txt = await r.text().catch(()=>'');
-                      let json = null;
-                      try { json = txt ? JSON.parse(txt) : null; } catch { json = txt; }
-                      const arr = Array.isArray(json) ? json : (Array.isArray(json?.taskAnswers) ? json.taskAnswers : (Array.isArray(json?.items) ? json.items : (Array.isArray(json?.data) ? json.data : [])));
-                      if (!arr || !arr.length) continue;
-                      for (const item of arr) {
-                        try {
-                          const txtTask = String(item?.aiTask ?? item?.task ?? item?.prompt ?? item?.question ?? '').trim();
-                          const ans = String(item?.answer ?? item?.Answer ?? '').trim();
-                          if (!txtTask) continue;
-                          if (ans && ans.length > 0) {
-                            const lower = txtTask.toLowerCase();
-                            const explicitNoFollow = lower.includes('no follow') || lower.includes('no follow-up') || lower.includes('no next task') || lower.includes('follow_up_task');
-                            if (!explicitNoFollow) continue;
-                          }
-                          if (biographyMilestoneId) {
-                            const mids = [item?.biographyMilestoneId, item?.milestoneId, item?.id, item?.taskAnswerId];
-                            const matches = mids.some(m => m != null && String(m) === String(biographyMilestoneId));
-                            if (!matches) continue;
-                          }
-                          found = item; break;
-                        } catch(e){continue}
-                      }
-                      if (found) break;
-                    } catch(e){continue}
-                  }
+                  const found = await pollForLatestFollowUp(biographyMilestoneId, dialogMilestone?.id ?? null, 6, 300);
                   if (found) {
                     const chosen = { id: found?.id ?? found?.taskAnswerId ?? null, biographyMilestoneId: found?.biographyMilestoneId ?? null, aiTask: found?.aiTask ?? found?.task ?? found?.prompt ?? found?.question ?? null, createdAt: found?.createdAt ?? found?.created ?? new Date().toISOString(), raw: found };
                     try{ setLastFollowUp(chosen); }catch(e){}
