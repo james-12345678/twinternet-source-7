@@ -297,8 +297,8 @@ const TwinCourses = () => {
       setDialogMilestone((prev) => (prev ? { ...prev, completed: true, completedAt: new Date().toISOString() } : prev));
       setSelectedCourse((prev) => prev && dialogMilestone ? { ...prev, milestones: (prev.milestones || []).map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, completed: true } : m)) } : prev);
 
-      // Fire network request in background; don't block UI
-      (async () => {
+      // Fire network request and wait so DB polling reliably runs
+      await (async () => {
         setDialogLoading(true);
         try {
           const res = await apiFetch("api/biography-milestones/generate-follow-up-task", {
