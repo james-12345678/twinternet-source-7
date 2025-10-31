@@ -246,11 +246,12 @@ const TwinCourses = () => {
             const serverMsg = String((data && (data.message || data.error)) || '').trim();
             if (serverMsg) {
               try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
+              try { setDialogMessage(serverMsg); } catch (e) {}
               return;
             }
 
-            // show inline message to the user about unclear AI response when there's truly no server message
-            try { showInlineToast(text || 'AI returned an unclear response'); } catch (e) { console.debug('inline toast failed', e); }
+            // show message under seed task when there's truly no server message
+            try { setDialogMessage(text || 'AI returned an unclear response'); } catch (e) { console.debug('dialog message failed', e); }
 
             // restore original task and mark not completed
             try { setDialogMilestone((prev) => (prev ? { ...prev, task: originalTask, completed: false } : prev)); } catch(e){}
@@ -318,6 +319,7 @@ const TwinCourses = () => {
                   };
                   try { setLastFollowUp(chosen); } catch (e) {}
                   try { setLastAnsweredQuestion(null); } catch (e) {}
+                  try { setDialogMessage(chosen.aiTask || String((chosen.raw && (chosen.raw.message || chosen.raw.error)) || '')); } catch(e) {}
                 } else {
                   // no follow-ups found in DB - if server sent a message surface it as follow-up, otherwise show a toast
                   const serverMsg = String((data && (data.message || data.error)) || '').trim();
@@ -337,6 +339,7 @@ const TwinCourses = () => {
 
           if (normalized) {
             setLastFollowUp(normalized);
+            try { setDialogMessage(normalized.aiTask || ''); } catch (e) {}
           }
 
           // Record that the user answered the dialog's milestone question
@@ -346,6 +349,7 @@ const TwinCourses = () => {
           // Update with AI-refined task text
           setDialogMilestone((prev) => (prev ? { ...prev, task: newTaskText, aiTask: newTaskText, completed: true } : prev));
           setSelectedCourse((prev) => prev && dialogMilestone ? { ...prev, milestones: (prev.milestones || []).map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, task: newTaskText, aiTask: newTaskText, completed: true } : m)) } : prev);
+          try { setDialogMessage(newTaskText); } catch (e) {}
 
         } catch (err) {
           console.error('Background submit failed', err);
