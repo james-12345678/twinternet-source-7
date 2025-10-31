@@ -207,6 +207,75 @@ const TwinCourses = () => {
             // restore original task and mark not completed
             try { setDialogMilestone((prev) => (prev ? { ...prev, task: originalTask, completed: false } : prev)); } catch(e){}
             try { setSelectedCourse((prev) => prev && dialogMilestone ? { ...prev, milestones: (prev.milestones || []).map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, task: originalTask, completed: false } : m)) } : prev); } catch(e){}
+
+            // attempt to fetch the latest follow-up from the server as a fallback so the UI still shows the next task
+            (async () => {
+              try {
+                const tryPaths = [
+                  'api/biography-milestones/task-answers',
+                  'biography-milestones/task-answers',
+                  'api/task-answers',
+                  'task-answers',
+                  'api/biography-milestones',
+                  'biography-milestones',
+                ];
+
+                let found: any = null;
+                for (const p of tryPaths) {
+                  try {
+                    const r = await apiFetch(p);
+                    if (!r || !r.ok) continue;
+                    let txt = '';
+                    try { txt = await r.text(); } catch (e) { txt = ''; }
+                    let json: any = null;
+                    try { json = txt ? JSON.parse(txt) : null; } catch { json = txt; }
+
+                    let arr: any[] = [];
+                    if (Array.isArray(json)) arr = json;
+                    else if (Array.isArray(json?.taskAnswers)) arr = json.taskAnswers;
+                    else if (Array.isArray(json?.items)) arr = json.items;
+                    else if (Array.isArray(json?.data)) arr = json.data;
+
+                    if (!arr || arr.length === 0) continue;
+
+                    // find latest unanswered with ai/task text
+                    for (const item of arr) {
+                      try {
+                        const ans = String(item?.answer ?? item?.Answer ?? '').trim();
+                        const txtTask = String(item?.aiTask ?? item?.task ?? item?.prompt ?? item?.question ?? '').trim();
+                        if (!txtTask) continue;
+                        if (ans && ans.length > 0) continue;
+                        // optional milestone filter
+                        if (dialogMilestone?.id) {
+                          const mids = [item?.biographyMilestoneId, item?.milestoneId, item?.id, item?.taskAnswerId];
+                          const matches = mids.some(m => m != null && String(m) === String(dialogMilestone.id));
+                          if (!matches) continue;
+                        }
+                        found = item;
+                        break;
+                      } catch (e) { continue; }
+                    }
+
+                    if (found) break;
+                  } catch (e) { continue; }
+                }
+
+                if (found) {
+                  const chosen = {
+                    id: found?.id ?? found?.taskAnswerId ?? null,
+                    biographyMilestoneId: found?.biographyMilestoneId ?? null,
+                    aiTask: found?.aiTask ?? found?.task ?? found?.prompt ?? found?.question ?? null,
+                    createdAt: found?.createdAt ?? found?.created ?? new Date().toISOString(),
+                    raw: found,
+                  };
+                  try { setLastFollowUp(chosen); } catch (e) {}
+                  try { setLastAnsweredQuestion(null); } catch (e) {}
+                }
+              } catch (e) {
+                console.debug('fallback fetchLatestFollowUp failed', e);
+              }
+            })();
+
             return;
           }
 
