@@ -274,7 +274,7 @@ const TwinCourses = () => {
               try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data ?? text }); } catch (e) {}
               try { setDialogMessage(sanitizeMessage(serverMsg, data)); } catch (e) {}
             } else {
-              try { setDialogMessage(serverMsg || `HTTP ${res.status}`); } catch (e) { console.debug('dialog message fail', e); }
+              try { setDialogMessage(sanitizeMessage(serverMsg || `HTTP ${res.status}`, data)); } catch (e) { console.debug('dialog message fail', e); }
             }
             // keep optimistic UI; notify user non-blocking
             return;
