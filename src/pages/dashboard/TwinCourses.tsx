@@ -180,11 +180,15 @@ const TwinCourses = () => {
           try { data = text ? JSON.parse(text) : null; } catch { data = text; }
 
           if (!res.ok) {
-            const msg = (data && (data.message || data.error)) || text || `HTTP ${res.status}`;
-            console.warn("Background submit failed: " + msg);
-            try { showInlineToast(msg); } catch (e) { console.debug('toast fail', e); }
-            // also surface message as a follow-up so UI shows exact DB/server response
-            try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: msg, createdAt: new Date().toISOString(), raw: data ?? text }); } catch (e) {}
+            const serverMsg = String((data && (data.message || data.error)) || text || `HTTP ${res.status}`).trim();
+            console.warn("Background submit failed: " + serverMsg);
+            const lower = serverMsg.toLowerCase();
+            // If server explicitly says there's no follow-up, show it in the dialog. Otherwise show an inline toast.
+            if (serverMsg && (lower.includes('no follow') || lower.includes('no follow-up') || lower.includes('no next task') || lower.includes('no follow up task'))) {
+              try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data ?? text }); } catch (e) {}
+            } else {
+              try { showInlineToast(serverMsg || `HTTP ${res.status}`); } catch (e) { console.debug('toast fail', e); }
+            }
             // keep optimistic UI; notify user non-blocking
             return;
           }
