@@ -497,13 +497,34 @@ const TwinCourses = () => {
                   try { setLastAnsweredQuestion(null); } catch (e) {}
                   try { const dm = extractMessage(chosen) || null; setDialogMessage(sanitizeMessage(dm, chosen.raw)); } catch(e) {}
                 } else {
-                  // no follow-ups found in DB - if server sent a message surface it as follow-up, otherwise show a toast
-                  const serverMsg = String((data && (data.message || data.error)) || '').trim();
-                  if (serverMsg) {
-                    try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
-                  } else {
-                    try { showInlineToast('No follow-up task found in database'); } catch (e) { console.debug('inline toast failed', e); }
-                  }
+                  try {
+                    let retrFound = null;
+                    for (let rt = 0; rt < 2 && !retrFound; rt++) {
+                      try { await _delay(500 * (rt + 1)); } catch(e){}
+                      try { await apiFetch("api/biography-milestones/generate-follow-up-task", { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) }); } catch(e){}
+                      retrFound = await pollForLatestFollowUp(null, dialogMilestone?.id ?? null, 6, 300);
+                    }
+                    if (retrFound) {
+                      const chosen = {
+                        id: retrFound?.id ?? retrFound?.taskAnswerId ?? null,
+                        biographyMilestoneId: retrFound?.biographyMilestoneId ?? null,
+                        aiTask: retrFound?.aiTask ?? retrFound?.task ?? retrFound?.prompt ?? retrFound?.question ?? null,
+                        createdAt: retrFound?.createdAt ?? retrFound?.created ?? new Date().toISOString(),
+                        raw: retrFound,
+                      };
+                      try { setLastFollowUp(chosen); } catch (e) {}
+                      try { setLastAnsweredQuestion(null); } catch (e) {}
+                      try { const dm = extractMessage(chosen) || null; setDialogMessage(sanitizeMessage(dm, chosen.raw)); } catch(e) {}
+                    } else {
+                      // no follow-ups found in DB - if server sent a message surface it as follow-up, otherwise show a toast
+                      const serverMsg = String((data && (data.message || data.error)) || '').trim();
+                      if (serverMsg) {
+                        try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
+                      } else {
+                        try { showInlineToast('No follow-up task found in database'); } catch (e) { console.debug('inline toast failed', e); }
+                      }
+                    }
+                  } catch(e){ console.debug('retrigger background db fetch failed', e); }
                 }
               } catch (e) {
                 console.debug('fallback fetchLatestFollowUp failed', e);
