@@ -272,7 +272,7 @@ const TwinCourses = () => {
             // If server explicitly says there's no follow-up, show it in the dialog. Otherwise show the message under the seed task as an error
             if (serverMsg && (lower.includes('no follow') || lower.includes('no follow-up') || lower.includes('no next task') || lower.includes('no follow up task'))) {
               try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data ?? text }); } catch (e) {}
-              try { setDialogMessage(serverMsg); } catch (e) {}
+              try { setDialogMessage(sanitizeMessage(serverMsg, data)); } catch (e) {}
             } else {
               try { setDialogMessage(serverMsg || `HTTP ${res.status}`); } catch (e) { console.debug('dialog message fail', e); }
             }
