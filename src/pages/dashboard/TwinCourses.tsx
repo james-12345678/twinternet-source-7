@@ -128,6 +128,27 @@ const extractMessage = (obj: any): string | null => {
   } catch (e) { return null; }
 };
 
+// Sanitize a message string by extracting concise follow-up tokens when possible.
+const sanitizeMessage = (msg: string | null | undefined, raw?: any): string | null => {
+  try {
+    if (!msg) return null;
+    let s = String(msg).trim();
+    // if looks like JSON object or contains verbose keys, try to extract aiQuestion from raw
+    const looksVerbose = s.startsWith('{') || s.includes('conversationId') || s.includes('taskAnswerId') || s.length > 300;
+    if (looksVerbose && raw) {
+      const em = extractMessage(raw);
+      if (em) return em;
+      // attempt regex on stringified raw
+      const j = typeof raw === 'string' ? raw : JSON.stringify(raw);
+      const m = j.match(/['"]?(follow[_-]up[_-]task[\w\.\-:]*)['"]?/i);
+      if (m && m[1]) return m[1];
+    }
+    // strip surrounding quotes
+    if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) s = s.slice(1, -1).trim();
+    return s || null;
+  } catch (e) { return msg ? String(msg) : null; }
+};
+
 // Expose helpers to clear or inspect milestone detail cache from other pages (safe no-op in SSR)
 try {
   (window as any).__clearMilestoneCache = (id?: string) => {
