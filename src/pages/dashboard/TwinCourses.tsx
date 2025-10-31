@@ -472,6 +472,7 @@ const TwinCourses = () => {
   const openMilestoneDialog = (module: any) => {
     // Immediately show dialog with available module data for snappy UX
     setDialogMilestone({ ...module });
+    setDialogMessage(null);
     setShowMilestoneDialog(true);
     const id = module.id ?? module.milestoneId ?? module._id ?? null;
     if (!id) return;
