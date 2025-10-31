@@ -690,11 +690,16 @@ const MyTwin = () => {
             // Filter to only unanswered items, optionally restricted to the shareMilestoneId
         const filtered = arr.filter((it: any) => {
           const ans = String(it?.answer ?? it?.Answer ?? '').trim();
-          if (ans.length > 0) return false;
 
           // require a valid ai/task/question text
           const text = String(it?.aiTask ?? it?.task ?? it?.prompt ?? it?.question ?? '').trim();
           if (!text) return false;
+
+          const lowerText = text.toLowerCase();
+          const explicitNoFollow = lowerText.includes('no follow') || lowerText.includes('no follow-up') || lowerText.includes('no next task') || lowerText.includes('no follow up task');
+
+          // allow explicit "no follow" messages even when an answer exists
+          if (ans.length > 0 && !explicitNoFollow) return false;
 
           if (shareMilestoneId) {
             const keys = ['biographyMilestoneId', 'milestoneId', 'courseId', 'adultCourseId', 'adultCourse', 'adultCourseId', 'id', 'taskAnswerId'];
