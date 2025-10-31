@@ -315,8 +315,13 @@ const TwinCourses = () => {
                   try { setLastFollowUp(chosen); } catch (e) {}
                   try { setLastAnsweredQuestion(null); } catch (e) {}
                 } else {
-                  // no follow-ups found in DB - show server message or fallback to explicit notice
-                  try { showInlineToast((data && (data.message || data.error)) || 'No follow-up task found in database'); } catch (e) { console.debug('inline toast failed', e); }
+                  // no follow-ups found in DB - if server sent a message surface it as follow-up, otherwise show a toast
+                  const serverMsg = String((data && (data.message || data.error)) || '').trim();
+                  if (serverMsg) {
+                    try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
+                  } else {
+                    try { showInlineToast('No follow-up task found in database'); } catch (e) { console.debug('inline toast failed', e); }
+                  }
                 }
               } catch (e) {
                 console.debug('fallback fetchLatestFollowUp failed', e);
