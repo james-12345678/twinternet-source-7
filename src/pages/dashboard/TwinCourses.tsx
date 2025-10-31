@@ -403,7 +403,7 @@ const TwinCourses = () => {
                   };
                   try { setLastFollowUp(chosen); } catch (e) {}
                   try { setLastAnsweredQuestion(null); } catch (e) {}
-                  try { const dm = extractMessage(chosen) || null; setDialogMessage(dm); } catch(e) {}
+                  try { const dm = extractMessage(chosen) || null; setDialogMessage(sanitizeMessage(dm, chosen.raw)); } catch(e) {}
                 } else {
                   // no follow-ups found in DB - if server sent a message surface it as follow-up, otherwise show a toast
                   const serverMsg = String((data && (data.message || data.error)) || '').trim();
