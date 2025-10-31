@@ -234,6 +234,7 @@ const TwinCourses = () => {
             if (aiText && (lowerAi.includes('no follow') || lowerAi.includes('no follow-up') || lowerAi.includes('no next task') || lowerAi.includes('no follow up task')) || (serverMsgLower && (serverMsgLower.includes('no follow') || serverMsgLower.includes('no follow-up') || serverMsgLower.includes('no next task') || serverMsgLower.includes('no follow up task')))) {
               const display = serverMsg || aiText || 'No follow up task';
               try { setLastFollowUp({ id: null, biographyMilestoneId: normalized?.biographyMilestoneId ?? biographyMilestoneId, aiTask: display, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
+              try { setDialogMessage(display); } catch (e) {}
               return;
             }
           } catch (e) { /* ignore detection errors */ }
