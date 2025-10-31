@@ -9,7 +9,7 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, password: string) => Promise<boolean>;
+  login: (email: string, password: string, name?: string) => Promise<boolean>;
   signup: (name: string, email: string, password: string) => Promise<boolean>;
   logout: () => void;
   clearAuthCache: () => void;
@@ -64,25 +64,31 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     } catch {}
   }, []);
 
-  const login = async (email: string, password: string): Promise<boolean> => {
-    console.log('AuthContext.login called with:', { email, password: '***' });
+  const login = async (email: string, password: string, providedName?: string): Promise<boolean> => {
+    console.log('AuthContext.login called with:', { email, password: '***', providedName });
     setIsLoading(true);
 
     try {
       await new Promise(resolve => setTimeout(resolve, 100));
 
       let selectedName: string | null = null;
+
+      // If a name was explicitly provided during sign-in (e.g. biometric/full-name flows), prefer it
       try {
-        const pendingName = localStorage.getItem('pending_user_name');
-        const pendingEmail = localStorage.getItem('pending_user_email');
-        if (pendingName && pendingName.trim() && (!pendingEmail || pendingEmail === email)) {
-          selectedName = pendingName.trim();
+        if (providedName && String(providedName).trim()) {
+          selectedName = String(providedName).trim();
         } else {
-          const existingRaw = localStorage.getItem('user');
-          if (existingRaw) {
-            const existing = JSON.parse(existingRaw);
-            if (existing?.email === email && existing?.name) {
-              selectedName = existing.name;
+          const pendingName = localStorage.getItem('pending_user_name');
+          const pendingEmail = localStorage.getItem('pending_user_email');
+          if (pendingName && pendingName.trim() && (!pendingEmail || pendingEmail === email)) {
+            selectedName = pendingName.trim();
+          } else {
+            const existingRaw = localStorage.getItem('user');
+            if (existingRaw) {
+              const existing = JSON.parse(existingRaw);
+              if (existing?.email === email && existing?.name) {
+                selectedName = existing.name;
+              }
             }
           }
         }
@@ -99,8 +105,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       };
 
       localStorage.setItem("user", JSON.stringify(userData));
-      localStorage.removeItem('pending_user_name');
-      localStorage.removeItem('pending_user_email');
+      // If we used a providedName, prefer keeping the user 'name' and clear pending only if it matched
+      try {
+        localStorage.removeItem('pending_user_name');
+        localStorage.removeItem('pending_user_email');
+      } catch {}
+
       setUser(userData);
       setIsLoading(false);
       return true;

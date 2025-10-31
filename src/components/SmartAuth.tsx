@@ -97,7 +97,7 @@ const SmartAuth = () => {
       // Simulate fingerprint scanning
       await new Promise(resolve => setTimeout(resolve, 2000));
 
-      const success = await login(formData.email, "biometric_auth");
+      const success = await login(formData.email, "biometric_auth", formData.name);
       if (success) {
         // Store biometric registration for future use
         localStorage.setItem("biometric_registered", "true");
@@ -119,7 +119,7 @@ const SmartAuth = () => {
       let success = false;
       
       if (authMode === "email_login") {
-        success = await login(formData.email, formData.password);
+        success = await login(formData.email, formData.password, formData.name);
       } else if (authMode === "new_user") {
         if (formData.password !== formData.confirmPassword) {
           alert("Passwords don't match");
