@@ -120,6 +120,22 @@ const TwinCourses = () => {
   const [dialogLoading, setDialogLoading] = useState(false);
   const [dialogDetailLoading, setDialogDetailLoading] = useState(false);
   const [inlineToastVisible, setInlineToastVisible] = useState(false);
+  const [inlineToastMessage, setInlineToastMessage] = useState<string>('');
+  const inlineToastTimerRef = useRef<number | null>(null);
+  const showInlineToast = (msg: string) => {
+    try {
+      if (inlineToastTimerRef.current) {
+        clearTimeout(inlineToastTimerRef.current);
+        inlineToastTimerRef.current = null;
+      }
+      setInlineToastMessage(msg);
+      setInlineToastVisible(true);
+      inlineToastTimerRef.current = window.setTimeout(() => {
+        try { setInlineToastVisible(false); } catch (e) {}
+        inlineToastTimerRef.current = null;
+      }, 4000);
+    } catch (e) { console.debug('showInlineToast failed', e); }
+  };
 
   const [lastFollowUp, setLastFollowUp] = useState<any | null>(null);
 
@@ -166,7 +182,10 @@ const TwinCourses = () => {
           if (!res.ok) {
             const msg = (data && (data.message || data.error)) || text || `HTTP ${res.status}`;
             console.warn("Background submit failed: " + msg);
-            // keep optimistic UI; optionally notify user non-blocking
+            try { showInlineToast(msg); } catch (e) { console.debug('toast fail', e); }
+            // also surface message as a follow-up so UI shows exact DB/server response
+            try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: msg, createdAt: new Date().toISOString(), raw: data ?? text }); } catch (e) {}
+            // keep optimistic UI; notify user non-blocking
             return;
           }
 
@@ -215,7 +234,8 @@ const TwinCourses = () => {
           const isUnclear = !normalized || ((aiText.length < 10) && (ansText.length < 20)) || lowerAi.includes('follow_up_task') || lowerAi.includes('generate_task_follow_up') || lowerAi.includes('generate_follow_up');
 
           if (isUnclear) {
-            try { setInlineToastVisible(true); setTimeout(() => setInlineToastVisible(false), 3000); } catch (e) { console.debug('inline toast failed', e); }
+            // show inline message to the user about unclear AI response
+            try { showInlineToast((data && (data.message || data.error)) || text || 'AI returned an unclear response'); } catch (e) { console.debug('inline toast failed', e); }
             // restore original task and mark not completed
             try { setDialogMilestone((prev) => (prev ? { ...prev, task: originalTask, completed: false } : prev)); } catch(e){}
             try { setSelectedCourse((prev) => prev && dialogMilestone ? { ...prev, milestones: (prev.milestones || []).map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, task: originalTask, completed: false } : m)) } : prev); } catch(e){}
@@ -282,6 +302,9 @@ const TwinCourses = () => {
                   };
                   try { setLastFollowUp(chosen); } catch (e) {}
                   try { setLastAnsweredQuestion(null); } catch (e) {}
+                } else {
+                  // no follow-ups found in DB - show server message or fallback to explicit notice
+                  try { showInlineToast((data && (data.message || data.error)) || 'No follow-up task found in database'); } catch (e) { console.debug('inline toast failed', e); }
                 }
               } catch (e) {
                 console.debug('fallback fetchLatestFollowUp failed', e);
