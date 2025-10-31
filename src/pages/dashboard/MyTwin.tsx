@@ -64,11 +64,11 @@ const MyTwin = () => {
       }
       setInlineToastMessage(msg);
       setInlineToastVisible(true);
-      // hide after 2 seconds
+      // hide after 10 seconds
       inlineToastTimerRef.current = window.setTimeout(() => {
         try { setInlineToastVisible(false); } catch (e) {}
         inlineToastTimerRef.current = null;
-      }, 4000);
+      }, 10000);
     } catch (e) { console.debug('showInlineToast failed', e); }
   };
   const [shareMilestoneId, setShareMilestoneId] = useState<string | null>(null);
