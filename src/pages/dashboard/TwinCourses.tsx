@@ -335,7 +335,7 @@ const TwinCourses = () => {
             }
 
             // show message under seed task when there's truly no server message
-            try { setDialogMessage(text || 'AI returned an unclear response'); } catch (e) { console.debug('dialog message failed', e); }
+            try { setDialogMessage(sanitizeMessage(text || 'AI returned an unclear response', data)); } catch (e) { console.debug('dialog message failed', e); }
 
             // restore original task and mark not completed
             try { setDialogMilestone((prev) => (prev ? { ...prev, task: originalTask, completed: false } : prev)); } catch(e){}
