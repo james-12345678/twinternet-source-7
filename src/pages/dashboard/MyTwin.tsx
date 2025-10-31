@@ -535,6 +535,19 @@ const MyTwin = () => {
         const aiText = normalized?.aiTask ? String(normalized.aiTask).trim() : '';
         const ansText = normalized?.answer ? String(normalized.answer).trim() : '';
         const lowerAi = aiText.toLowerCase();
+
+        // If AI explicitly indicates there is no follow-up task, show it in the UI
+        try {
+          const serverMsg = String(data?.message ?? data?.error ?? '').trim() || '';
+          const serverMsgLower = serverMsg.toLowerCase();
+          if (aiText && (lowerAi.includes('no follow') || lowerAi.includes('no follow-up') || lowerAi.includes('no next task') || lowerAi.includes('no follow up task')) || (serverMsgLower && (serverMsgLower.includes('no follow') || serverMsgLower.includes('no follow-up') || serverMsgLower.includes('no next task') || serverMsgLower.includes('no follow up task')))) {
+            const display = serverMsg || aiText || 'No follow up task';
+            try { setLatestFollowUp({ id: null, biographyMilestoneId: normalized?.biographyMilestoneId ?? null, aiTask: display, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
+            try { setInlineToastVisible(false); } catch (e) {}
+            return;
+          }
+        } catch (e) { /* ignore detection errors */ }
+
         const isUnclear = !normalized || ((aiText.length < 10) && (ansText.length < 20)) || lowerAi.includes('follow_up_task') || lowerAi.includes('generate_task_follow_up') || lowerAi.includes('generate_follow_up');
 
         if (isUnclear) {
