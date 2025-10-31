@@ -423,7 +423,7 @@ const TwinCourses = () => {
 
           if (normalized) {
             setLastFollowUp(normalized);
-            try { const dm = extractMessage(normalized) || null; setDialogMessage(dm); } catch (e) {}
+            try { const dm = extractMessage(normalized) || null; setDialogMessage(sanitizeMessage(dm, normalized?.raw ?? data)); } catch (e) {}
           }
 
           // Record that the user answered the dialog's milestone question
@@ -433,7 +433,7 @@ const TwinCourses = () => {
           // Update with AI-refined task text
           setDialogMilestone((prev) => (prev ? { ...prev, task: newTaskText, aiTask: newTaskText, completed: true } : prev));
           setSelectedCourse((prev) => prev && dialogMilestone ? { ...prev, milestones: (prev.milestones || []).map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, task: newTaskText, aiTask: newTaskText, completed: true } : m)) } : prev);
-          try { setDialogMessage(newTaskText); } catch (e) {}
+          try { setDialogMessage(sanitizeMessage(newTaskText)); } catch (e) {}
 
         } catch (err) {
           console.error('Background submit failed', err);
