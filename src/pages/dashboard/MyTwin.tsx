@@ -649,6 +649,8 @@ const MyTwin = () => {
             const seedCandidate = arr[0];
             const seedAns = String(seedCandidate?.answer ?? seedCandidate?.Answer ?? '').trim();
             const seedText = String(seedCandidate?.aiTask ?? seedCandidate?.task ?? seedCandidate?.prompt ?? seedCandidate?.question ?? '').trim();
+            const seedLower = seedText.toLowerCase();
+            const seedExplicitNoFollow = seedLower.includes('no follow') || seedLower.includes('no follow-up') || seedLower.includes('no next task') || seedLower.includes('no follow up task');
             let seedLinked = true;
             if (shareMilestoneId) {
               seedLinked = false;
@@ -662,11 +664,12 @@ const MyTwin = () => {
                 } catch (e) {}
               }
             }
-            if (seedAns.length === 0 && seedText && seedLinked && !isProblematicFollowUp(seedCandidate)) {
+            // Allow explicit "no follow" messages to surface even if an answer exists
+            if ((seedAns.length === 0 || seedExplicitNoFollow) && seedText && seedLinked && !isProblematicFollowUp(seedCandidate)) {
               const chosenSeed: any = {
                 id: seedCandidate?.id ?? seedCandidate?.taskAnswerId ?? null,
                 biographyMilestoneId: seedCandidate?.biographyMilestoneId ?? null,
-                aiTask: seedCandidate?.aiTask ?? seedCandidate?.task ?? null,
+                aiTask: seedCandidate?.aiTask ?? seedCandidate?.task ?? seedText ?? null,
                 createdAt: seedCandidate?.createdAt ?? seedCandidate?.created ?? new Date().toISOString(),
                 raw: seedCandidate,
               };
