@@ -238,8 +238,16 @@ const TwinCourses = () => {
           const isUnclear = !normalized || ((aiText.length < 10) && (ansText.length < 20)) || lowerAi.includes('follow_up_task') || lowerAi.includes('generate_task_follow_up') || lowerAi.includes('generate_follow_up');
 
           if (isUnclear) {
-            // show inline message to the user about unclear AI response
-            try { showInlineToast((data && (data.message || data.error)) || text || 'AI returned an unclear response'); } catch (e) { console.debug('inline toast failed', e); }
+            // If server provided an explicit message, surface that as the follow-up instead of a transient toast
+            const serverMsg = String((data && (data.message || data.error)) || '').trim();
+            if (serverMsg) {
+              try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
+              return;
+            }
+
+            // show inline message to the user about unclear AI response when there's truly no server message
+            try { showInlineToast(text || 'AI returned an unclear response'); } catch (e) { console.debug('inline toast failed', e); }
+
             // restore original task and mark not completed
             try { setDialogMilestone((prev) => (prev ? { ...prev, task: originalTask, completed: false } : prev)); } catch(e){}
             try { setSelectedCourse((prev) => prev && dialogMilestone ? { ...prev, milestones: (prev.milestones || []).map((m) => (String(m.id) === String(dialogMilestone.id) ? { ...m, task: originalTask, completed: false } : m)) } : prev); } catch(e){}
