@@ -65,6 +65,32 @@ interface Course {
 const milestoneDetailCache = new Map<string, { ts: number; detail: any }>();
 const MILESTONE_CACHE_TTL = 1000 * 60 * 5; // 5 minutes
 
+// Safely extract a human-readable message from API/AI response objects. Returns null when no suitable text found.
+const extractMessage = (obj: any): string | null => {
+  try {
+    if (!obj) return null;
+    const fields = ['message','error','aiTask','ai_task','task','prompt','question','questionText','text','answer','Answer'];
+    for (const f of fields) {
+      try {
+        const v = obj?.[f];
+        if (v && typeof v === 'string' && v.trim().length) return v.trim();
+      } catch (e) {}
+    }
+    // check nested containers
+    const nested = obj?.data ?? obj?.result ?? obj?.value ?? null;
+    if (nested && typeof nested === 'string' && nested.trim().length) return nested.trim();
+    if (nested && typeof nested === 'object') {
+      for (const f of fields) {
+        try {
+          const v = nested?.[f];
+          if (v && typeof v === 'string' && v.trim().length) return v.trim();
+        } catch (e) {}
+      }
+    }
+    return null;
+  } catch (e) { return null; }
+};
+
 // Expose helpers to clear or inspect milestone detail cache from other pages (safe no-op in SSR)
 try {
   (window as any).__clearMilestoneCache = (id?: string) => {
@@ -319,7 +345,7 @@ const TwinCourses = () => {
                   };
                   try { setLastFollowUp(chosen); } catch (e) {}
                   try { setLastAnsweredQuestion(null); } catch (e) {}
-                  try { setDialogMessage(chosen.aiTask || String((chosen.raw && (chosen.raw.message || chosen.raw.error)) || '')); } catch(e) {}
+                  try { const dm = extractMessage(chosen) || null; setDialogMessage(dm); } catch(e) {}
                 } else {
                   // no follow-ups found in DB - if server sent a message surface it as follow-up, otherwise show a toast
                   const serverMsg = String((data && (data.message || data.error)) || '').trim();
@@ -339,7 +365,7 @@ const TwinCourses = () => {
 
           if (normalized) {
             setLastFollowUp(normalized);
-            try { setDialogMessage(normalized.aiTask || ''); } catch (e) {}
+            try { const dm = extractMessage(normalized) || null; setDialogMessage(dm); } catch (e) {}
           }
 
           // Record that the user answered the dialog's milestone question
