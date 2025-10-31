@@ -505,9 +505,6 @@ const TwinCourses = () => {
         }
       })();
 
-      // Return immediately to make submit feel instant
-      return;
-
     } catch (err) {
       console.error('Submit milestone response failed', err);
       alert('Network error while submitting response');
