@@ -1037,12 +1037,18 @@ const TwinCourses = () => {
                   <div className="text-[13px] font-semibold">Seed task</div>
                   <div className="text-sm text-gray-700 mb-2 font-['Poppins']">{dialogMilestone?.task ?? dialogMilestone?.seedTask ?? dialogMilestone?.question ?? 'No seed task provided.'}</div>
                   <div className="relative">
-                    {dialogMessage && (
-                      <div className="mb-2 text-[12px] text-muted-foreground">
-                        <span className="italic">Note: </span>{' '}
-                        <span className="font-medium text-[10px] sm:text-xs">{String(dialogMessage)}</span>
-                      </div>
-                    )}
+                    {dialogMessage && (() => {
+                      const seedText = String(dialogMilestone?.task ?? dialogMilestone?.seedTask ?? dialogMilestone?.question ?? '').trim();
+                      const dm = String(dialogMessage || '').trim();
+                      if (!dm) return null;
+                      // Avoid showing duplicate message if it exactly matches the seed task
+                      if (seedText && dm === seedText) return null;
+                      return (
+                        <div className="mb-2 text-[12px] text-muted-foreground">
+                          <span className="font-medium text-[10px] sm:text-xs">{dm}</span>
+                        </div>
+                      );
+                    })()}
                     <textarea
                       value={dialogResponse}
                       onChange={(e) => setDialogResponse(e.target.value)}
