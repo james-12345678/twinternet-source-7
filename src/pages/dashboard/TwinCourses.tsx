@@ -1031,10 +1031,10 @@ const TwinCourses = () => {
                   <div className="text-[13px] font-semibold">Seed task</div>
                   <div className="text-sm text-gray-700 mb-2 font-['Poppins']">{dialogMilestone?.task ?? dialogMilestone?.seedTask ?? dialogMilestone?.question ?? 'No seed task provided.'}</div>
                   <div className="relative">
-                    {lastFollowUp && lastFollowUp.aiTask && (
+                    {dialogMessage && (
                       <div className="mb-2 text-[12px] text-muted-foreground">
                         <span className="italic">Note: </span>{' '}
-                        <span className="font-medium text-[10px] sm:text-xs">{String(lastFollowUp.aiTask)}</span>
+                        <span className="font-medium text-[10px] sm:text-xs">{String(dialogMessage)}</span>
                       </div>
                     )}
                     <textarea
