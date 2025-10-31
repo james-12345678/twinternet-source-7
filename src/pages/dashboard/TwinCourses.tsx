@@ -69,21 +69,58 @@ const MILESTONE_CACHE_TTL = 1000 * 60 * 5; // 5 minutes
 const extractMessage = (obj: any): string | null => {
   try {
     if (!obj) return null;
-    const fields = ['message','error','aiTask','ai_task','task','prompt','question','questionText','text','answer','Answer'];
+    // Prefer explicit aiQuestion tokens if present
+    const aiQ = obj?.aiQuestion ?? obj?.AIQuestion ?? obj?.AIquestion ?? obj?.ai_question ?? (obj?.answer && (obj.answer.aiQuestion ?? obj.answer.AIQuestion ?? obj.answer.ai_question));
+    if (aiQ && typeof aiQ === 'string' && aiQ.trim().length) {
+      // strip surrounding quotes if present
+      let s = aiQ.trim();
+      if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) {
+        s = s.slice(1, -1).trim();
+      }
+      return s || null;
+    }
+
+    const fields = ['message','error','aiTask','ai_task','aiTaskText','task','prompt','question','questionText','text','answer','Answer'];
     for (const f of fields) {
       try {
         const v = obj?.[f];
-        if (v && typeof v === 'string' && v.trim().length) return v.trim();
+        if (v && typeof v === 'string' && v.trim().length) {
+          const s = v.trim();
+          // avoid returning giant JSON blobs
+          if (s.startsWith('{') || s.startsWith('[')) continue;
+          return s;
+        }
+        // sometimes answer is an object containing aiTask
+        if (v && typeof v === 'object') {
+          const nested = v.aiQuestion ?? v.aiTask ?? v.task ?? v.prompt ?? v.question ?? v.message ?? v.error;
+          if (nested && typeof nested === 'string' && nested.trim().length) {
+            const s2 = nested.trim();
+            if ((s2.startsWith("'") && s2.endsWith("'")) || (s2.startsWith('"') && s2.endsWith('"'))) {
+              return s2.slice(1, -1).trim();
+            }
+            if (s2.startsWith('{') || s2.startsWith('[')) continue;
+            return s2;
+          }
+        }
       } catch (e) {}
     }
-    // check nested containers
+    // check common nested containers
     const nested = obj?.data ?? obj?.result ?? obj?.value ?? null;
-    if (nested && typeof nested === 'string' && nested.trim().length) return nested.trim();
+    if (nested && typeof nested === 'string' && nested.trim().length) {
+      const s = nested.trim();
+      if (s.startsWith('{') || s.startsWith('[')) return null;
+      return s;
+    }
     if (nested && typeof nested === 'object') {
-      for (const f of fields) {
+      for (const f of fields.concat(['aiQuestion','AIQuestion'])) {
         try {
           const v = nested?.[f];
-          if (v && typeof v === 'string' && v.trim().length) return v.trim();
+          if (v && typeof v === 'string' && v.trim().length) {
+            let s = v.trim();
+            if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) s = s.slice(1, -1).trim();
+            if (s.startsWith('{') || s.startsWith('[')) continue;
+            return s;
+          }
         } catch (e) {}
       }
     }
@@ -802,7 +839,7 @@ const TwinCourses = () => {
     // Avoid network requests if offline or API is known unreachable recently
     try {
       if (typeof navigator !== 'undefined' && (navigator as any).onLine === false) {
-        // offline ���� open view without fetching
+        // offline ����� open view without fetching
         setSelectedCourse(course);
         setShowPayment(true);
         return;
@@ -1019,7 +1056,7 @@ const TwinCourses = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="credit_card">💳 Credit Card</SelectItem>
-                      <SelectItem value="debit_card">💳 Debit Card</SelectItem>
+                      <SelectItem value="debit_card">�� Debit Card</SelectItem>
                       <SelectItem value="paypal">🔵 PayPal</SelectItem>
                       <SelectItem value="mpesa">📱 M-Pesa</SelectItem>
                     </SelectContent>
