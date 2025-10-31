@@ -330,7 +330,7 @@ const TwinCourses = () => {
             const serverMsg = String((data && (data.message || data.error)) || '').trim();
             if (serverMsg) {
               try { setLastFollowUp({ id: null, biographyMilestoneId: biographyMilestoneId, aiTask: serverMsg, createdAt: new Date().toISOString(), raw: data }); } catch (e) {}
-              try { setDialogMessage(serverMsg); } catch (e) {}
+              try { setDialogMessage(sanitizeMessage(serverMsg, data)); } catch (e) {}
               return;
             }
 
