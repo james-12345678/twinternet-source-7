@@ -996,6 +996,12 @@ const TwinCourses = () => {
                 </DialogDescription>
               </DialogHeader>
 
+              <div className="relative">
+                {inlineToastVisible && (
+                  <InlineToast message={inlineToastMessage} blink />
+                )}
+              </div>
+
               <div className="p-2">
                 <div className="mb-3">
                   <div className="text-[13px] font-semibold">Objective</div>
