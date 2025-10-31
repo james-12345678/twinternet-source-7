@@ -454,6 +454,20 @@ const TwinCourses = () => {
                     const chosen = { id: found?.id ?? found?.taskAnswerId ?? null, biographyMilestoneId: found?.biographyMilestoneId ?? null, aiTask: found?.aiTask ?? found?.task ?? found?.prompt ?? found?.question ?? null, createdAt: found?.createdAt ?? found?.created ?? new Date().toISOString(), raw: found };
                     try{ setLastFollowUp(chosen); }catch(e){}
                     try{ const dm = extractMessage(chosen) || null; setDialogMessage(sanitizeMessage(dm, chosen.raw)); }catch(e){}
+                  } else {
+                    try {
+                      let retrFound = null;
+                      for (let rt = 0; rt < 2 && !retrFound; rt++) {
+                        try { await _delay(500 * (rt + 1)); } catch(e){}
+                        try { await apiFetch("api/biography-milestones/generate-follow-up-task", { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) }); } catch(e){}
+                        retrFound = await pollForLatestFollowUp(biographyMilestoneId, dialogMilestone?.id ?? null, 6, 300);
+                      }
+                      if (retrFound) {
+                        const chosen = { id: retrFound?.id ?? retrFound?.taskAnswerId ?? null, biographyMilestoneId: retrFound?.biographyMilestoneId ?? null, aiTask: retrFound?.aiTask ?? retrFound?.task ?? retrFound?.prompt ?? retrFound?.question ?? null, createdAt: retrFound?.createdAt ?? retrFound?.created ?? new Date().toISOString(), raw: retrFound };
+                        try{ setLastFollowUp(chosen); }catch(e){}
+                        try{ const dm = extractMessage(chosen) || null; setDialogMessage(sanitizeMessage(dm, chosen.raw)); }catch(e){}
+                      }
+                    } catch(e) { console.debug('retrigger background db fetch failed', e); }
                   }
                 } catch(e){ console.debug('background db fetch failed', e); }
               })();
