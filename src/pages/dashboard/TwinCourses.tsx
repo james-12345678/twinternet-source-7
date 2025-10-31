@@ -138,6 +138,8 @@ const TwinCourses = () => {
   };
 
   const [lastFollowUp, setLastFollowUp] = useState<any | null>(null);
+  // Message to display under the Seed task in the dialog (AI response or server error)
+  const [dialogMessage, setDialogMessage] = useState<string | null>(null);
 
   // Submit the dialog response; reused by button click and Enter key
   const submitDialog = async () => {
